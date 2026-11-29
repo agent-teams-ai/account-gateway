@@ -859,7 +859,7 @@ void test("native failure references survive pipe chunks alongside older native 
   }
   f.feed(Buffer.from(valid + "\n"));
   assert.deepEqual(
-    f.records.slice(0, -1).map((record) => JSON.parse(record)),
+    f.records.slice(0, -1).map((record): unknown => JSON.parse(record)),
     rows,
   );
   assert.equal(f.records.at(-1), valid + "\n");
@@ -936,7 +936,9 @@ void test("a throwing native diagnostic sink drops only that record and resumes 
   );
   assert.ok(receive);
   const feed = receive;
-  assert.doesNotThrow(() => feed(Buffer.from(valid + "\n" + categorized + "\n")));
+  assert.doesNotThrow(() => {
+    feed(Buffer.from(valid + "\n" + categorized + "\n"));
+  });
   assert.equal(attempts, 2);
   assert.deepEqual(records, [categorized + "\n"]);
   feed(Buffer.from(valid + "\n"));
