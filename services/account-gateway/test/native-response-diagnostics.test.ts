@@ -48,7 +48,14 @@ void test("native diagnostics retains closed OAuth phases and rejects private or
       f.feed(Buffer.from([byte]));
     }
     expected.push(record + "\n");
-    for (const key of ["message", "token", "account_ref", "url", "provider_error_category", "request_ref"]) {
+    for (const key of [
+      "message",
+      "token",
+      "account_ref",
+      "url",
+      "provider_error_category",
+      "request_ref",
+    ]) {
       f.feed(Buffer.from(record.replace("}", ',"' + key + '":"SECRET_SENTINEL"}') + "\n"));
     }
     f.feed(Buffer.from(record.replace("}", ',"phase":"stage_identity"}') + "\n"));
@@ -851,7 +858,10 @@ void test("native failure references survive pipe chunks alongside older native 
     f.feed(bytes.subarray(offset, offset + 7));
   }
   f.feed(Buffer.from(valid + "\n"));
-  assert.deepEqual(f.records.slice(0, -1).map((record) => JSON.parse(record)), rows);
+  assert.deepEqual(
+    f.records.slice(0, -1).map((record) => JSON.parse(record)),
+    rows,
+  );
   assert.equal(f.records.at(-1), valid + "\n");
 });
 
