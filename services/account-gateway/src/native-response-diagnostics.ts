@@ -255,6 +255,7 @@ export function nativeResponseDiagnostics(
         [
           "phase",
           "http_status",
+          "request_ref",
           "rate_limit",
           "reason",
           ...oauthIntentFields,
@@ -313,6 +314,7 @@ export function nativeResponseDiagnostics(
           ["event", "phase"],
           [
             "http_status",
+            "request_ref",
             "rate_limit",
             "reason",
             ...oauthIntentFields,
@@ -379,6 +381,7 @@ export function nativeResponseDiagnostics(
             ["event", "phase"],
             [
               "http_status",
+              "request_ref",
               "rate_limit",
               "provider_error_category",
               "provider_error_shape",
@@ -399,6 +402,10 @@ export function nativeResponseDiagnostics(
           }
           if (admissionPhases.has(row.phase)) {
             object(row, ["event", "phase"]);
+          }
+          const requestRef = row.request_ref;
+          if (Object.hasOwn(row, "request_ref")) {
+            identifier(requestRef);
           }
           const status = row.http_status;
           if (
@@ -495,6 +502,7 @@ export function nativeResponseDiagnostics(
             JSON.stringify({
               event: "gateway_native_response_failure",
               phase: row.phase,
+              ...(requestRef === undefined ? {} : { request_ref: requestRef }),
               ...(status === undefined ? {} : { http_status: status }),
               ...(rateLimit === undefined ? {} : { rate_limit: rateLimit }),
               ...(category === undefined ? {} : { provider_error_category: category }),
@@ -518,10 +526,11 @@ export function nativeResponseDiagnostics(
             }) + "\n";
         }
       }
+      // A failed diagnostic sink must not interrupt native execution or framing.
+      write(record);
     } catch {
       return;
     }
-    write(record);
   };
   return (chunk) => {
     let start = 0;

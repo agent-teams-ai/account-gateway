@@ -48,7 +48,7 @@ void test("native diagnostics retains closed OAuth phases and rejects private or
       f.feed(Buffer.from([byte]));
     }
     expected.push(record + "\n");
-    for (const key of ["message", "token", "account_ref", "url", "provider_error_category"]) {
+    for (const key of ["message", "token", "account_ref", "url", "provider_error_category", "request_ref"]) {
       f.feed(Buffer.from(record.replace("}", ',"' + key + '":"SECRET_SENTINEL"}') + "\n"));
     }
     f.feed(Buffer.from(record.replace("}", ',"phase":"stage_identity"}') + "\n"));
@@ -543,7 +543,7 @@ void test("native private Codex request shape reaches operator sink with scalar 
   for (const byte of Buffer.from(record + "\n")) {
     f.feed(Buffer.from([byte]));
   }
-  for (const key of ["body", "message", "token", "account_ref", "model"]) {
+  for (const key of ["body", "message", "token", "account_ref", "model", "request_ref"]) {
     f.feed(Buffer.from(JSON.stringify({ ...row, [key]: "SECRET_SENTINEL" }) + "\n"));
     f.feed(
       Buffer.from(
@@ -816,4 +816,120 @@ void test("native stderr keeps forwarding beyond 64 KiB and bounds a stalled sin
   destination.writableNeedDrain = false;
   receive(line);
   assert.equal(count, 1501);
+});
+
+void test("native failure references survive pipe chunks alongside older native records", () => {
+  const f = sink();
+  const rows = [
+    {
+      event: "gateway_native_response_failure",
+      phase: "http_status",
+      request_ref: "_request:502.2",
+      http_status: 502,
+    },
+    {
+      event: "gateway_native_response_failure",
+      phase: "http_status",
+      request_ref: "request-429",
+      http_status: 429,
+      rate_limit: { headers: { "Retry-After": "7" } },
+    },
+    {
+      event: "gateway_native_response_failure",
+      phase: "http_status",
+      request_ref: "nvidia-request-429",
+      http_status: 429,
+    },
+    ...[".", "-", ":", "_", "r".repeat(128)].map((request_ref) => ({
+      event: "gateway_native_response_failure",
+      phase: "transport",
+      request_ref,
+    })),
+  ];
+  const bytes = Buffer.from(rows.map((row) => JSON.stringify(row) + "\n").join(""));
+  for (let offset = 0; offset < bytes.length; offset += 7) {
+    f.feed(bytes.subarray(offset, offset + 7));
+  }
+  f.feed(Buffer.from(valid + "\n"));
+  assert.deepEqual(f.records.slice(0, -1).map((record) => JSON.parse(record)), rows);
+  assert.equal(f.records.at(-1), valid + "\n");
+});
+
+void test("native request references reject malformed, duplicate and misplaced values", () => {
+  const f = sink();
+  const row = {
+    event: "gateway_native_response_failure",
+    phase: "http_status",
+    http_status: 429,
+  };
+  for (const request_ref of [
+    "",
+    "r".repeat(129),
+    "PRIVATE_SENTINEL/path",
+    "PRIVATE SENTINEL",
+    "PRIVATE\nSENTINEL",
+    "PRIVATE_SENTINEL\n",
+    "PRIVATE_SENTINEL\r\n",
+    "PRIVATE~SENTINEL",
+    "é",
+    null,
+    7,
+    true,
+    [],
+    {},
+  ]) {
+    f.feed(Buffer.from(JSON.stringify({ ...row, request_ref }) + "\n"));
+  }
+  const raw = JSON.stringify(row);
+  for (const suffix of [
+    ',"request_ref":"first","request_ref":"second"}',
+    ',"request_ref":"first","\\u0072equest_ref":"second"}',
+    ',"request_ref":"first","message":"PRIVATE_SENTINEL"}',
+  ]) {
+    f.feed(Buffer.from(raw.slice(0, -1) + suffix + "\n"));
+  }
+  f.feed(
+    Buffer.from(
+      JSON.stringify({
+        event: row.event,
+        phase: "admission_payload",
+        request_ref: "first",
+      }) + "\n",
+    ),
+  );
+  f.feed(Buffer.from(valid + "\n"));
+  assert.deepEqual(f.records, [valid + "\n"]);
+});
+
+void test("a throwing native diagnostic sink drops only that record and resumes the same chunk", () => {
+  let receive: ((chunk: Buffer) => void) | undefined;
+  let attempts = 0;
+  const records: string[] = [];
+  forwardNativeResponseDiagnostics(
+    {
+      on(_event: "data", listener: (chunk: Buffer) => void) {
+        receive = listener;
+      },
+    },
+    {
+      writableNeedDrain: false,
+      destroyed: false,
+      write(record: string) {
+        attempts++;
+        if (attempts === 1) {
+          throw new Error("PRIVATE_SINK_SENTINEL");
+        }
+        records.push(record);
+        return true;
+      },
+    },
+  );
+  assert.ok(receive);
+  const feed = receive;
+  assert.doesNotThrow(() => feed(Buffer.from(valid + "\n" + categorized + "\n")));
+  assert.equal(attempts, 2);
+  assert.deepEqual(records, [categorized + "\n"]);
+  feed(Buffer.from(valid + "\n"));
+  assert.equal(attempts, 3);
+  assert.deepEqual(records, [categorized + "\n", valid + "\n"]);
 });
