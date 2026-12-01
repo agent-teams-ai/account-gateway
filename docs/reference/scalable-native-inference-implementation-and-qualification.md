@@ -396,6 +396,17 @@ The qualified topology has one composed owner of the native process and its
 protected authority directory. Multi-replica native ownership and horizontal
 deployment safety are not established by these changes.
 
+Migration 015 records one durable owner worker and monotonic epoch per consumer.
+While that owner's lease is live, another worker cannot enroll, claim a request
+or claim cleanup; SQL triggers enforce this independently of the writer version.
+Transfer requires lease expiry or release after positive retirement and never
+closes, settles or reassigns the previous owner's transports. After a crash, a
+replacement with the same protected authority directory may end the old lease
+early with the exact retirement receipt of the engine recorded for that epoch.
+Without that receipt it waits out the lease, up to 30 seconds. A consumer without an
+owner keeps its prior behavior until the first acquisition. This is a fence for
+accidental concurrent owners, not failover or a horizontal scaling claim.
+
 ## Reproducible qualification matrix
 
 [Full-stack CI](../../.github/workflows/fullstack-load.yaml) provisions exact

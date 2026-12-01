@@ -15,8 +15,9 @@ import {
   facadeControlRoute,
   inServiceLane,
 } from "./service-admission.ts";
-import { KernelError, uuid } from "./domain.ts";
+import { KernelError, defaults, uuid } from "./domain.ts";
 import { PostgresKernel } from "./postgres.ts";
+import type { RetiredOwner } from "./postgres.ts";
 import { IntentSecrets, PostgresManagementStore } from "./management-store.ts";
 import { createFacade, cancelFacadeTransport } from "./facade.ts";
 import type { FacadeOptions } from "./facade.ts";
@@ -295,6 +296,33 @@ async function listen(s: Server, origin: string): Promise<void> {
     }),
     5000,
   );
+}
+// Retry only a live predecessor. Every other denial is terminal for startup.
+// An exact retirement receipt ends the wait; without one the lease decides.
+export async function waitForOwnership(
+  acquire: (retired?: RetiredOwner) => Promise<number>,
+  retirement: () => Promise<RetiredOwner | undefined>,
+  active: () => void,
+  budgetMs: number,
+  signal: AbortSignal,
+): Promise<number> {
+  const deadline = Date.now() + budgetMs;
+  let retired: RetiredOwner | undefined;
+  for (;;) {
+    active();
+    try {
+      return await acquire(retired);
+    } catch (error) {
+      if (!(error instanceof KernelError) || error.code !== "conflict" || Date.now() >= deadline) {
+        throw error;
+      }
+    }
+    active();
+    retired = await retirement();
+    if (!retired) {
+      await pause(250, undefined, { signal });
+    }
+  }
 }
 async function close(s: Server | undefined): Promise<void> {
   if (!s) {
@@ -634,6 +662,18 @@ export async function startService(configFile: string, signal?: AbortSignal): Pr
           invalid = true;
         });
       }
+      // Positive retirement with every handler settled: a successor need not
+      // wait for the lease. Any doubt leaves the lease to expire by itself.
+      if (
+        startupStage === undefined &&
+        original &&
+        retirement &&
+        terminal === "retired" &&
+        exitCode === 0 &&
+        !invalid
+      ) {
+        await bounded(kernel.releaseOwnership(ctx, worker), 5000).catch(() => {});
+      }
       await bounded(pool.end(), 6000).catch(() => {
         invalid = true;
       });
@@ -660,6 +700,10 @@ export async function startService(configFile: string, signal?: AbortSignal): Pr
     startupActive();
     await pool.query(
       "SELECT transport_occupied,closure_token,native_origin_ref,engine_incarnation,request_nonce,descriptor_generation FROM ag_kernel.requests LIMIT 0",
+    );
+    startupActive();
+    await pool.query(
+      "SELECT owner_worker,owner_epoch,owner_origin_ref,owner_incarnation FROM ag_kernel.consumers LIMIT 0",
     );
     startupActive();
     await listen(callback, cfg.callbackOrigin);
@@ -889,7 +933,33 @@ export async function startService(configFile: string, signal?: AbortSignal): Pr
     await waitFor(() => ready, Math.max(1, readyDeadline - Date.now()));
     startupActive();
     startupStage = "heartbeat";
-    await inServiceLane("control", () => kernel.heartbeat(ctx, worker));
+    // No public listener exists yet. A live predecessor keeps renewing and this
+    // startup denies. A crashed one is superseded only by its exact receipt from
+    // the same protected authority directory, else by expiry of its own lease.
+    const engine = { originRef: binding.originRef, incarnation: binding.incarnation };
+    await waitForOwnership(
+      (retired) =>
+        inServiceLane("control", () => kernel.acquireOwnership(ctx, worker, engine, retired)),
+      async () => {
+        const owner = await inServiceLane("control", () => kernel.currentOwner(ctx));
+        if (
+          !owner ||
+          owner.originRef !== engine.originRef ||
+          owner.incarnation === engine.incarnation
+        ) {
+          return;
+        }
+        const receipt = await readRetirement(
+          binding,
+          { originRef: owner.originRef, engineIncarnation: owner.incarnation },
+          readbackAbort.signal,
+        );
+        return receipt ? owner : undefined;
+      },
+      startupActive,
+      defaults.workerLeaseMs + 5000,
+      readbackAbort.signal,
+    );
     startupActive();
     options = {
       admission,

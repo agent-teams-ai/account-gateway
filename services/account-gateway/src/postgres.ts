@@ -89,6 +89,29 @@ import type {
 import { sharedCheckout } from "./service-admission.ts";
 import type { Checkout } from "./service-admission.ts";
 
+export interface OwnerEngine {
+  readonly originRef: string;
+  readonly incarnation: string;
+}
+export interface RetiredOwner extends OwnerEngine {
+  readonly epoch: number;
+}
+interface OwnerRow {
+  owner_worker: string | null;
+  owner_epoch: string;
+  owner_origin_ref: string | null;
+  owner_incarnation: string | null;
+}
+function captureEngine(engine: OwnerEngine | undefined): OwnerEngine | undefined {
+  if (engine === undefined) {
+    return undefined;
+  }
+  const { originRef, incarnation } = engine;
+  identifier(originRef);
+  uuid(incarnation);
+  return { originRef, incarnation };
+}
+
 type ReadTx = { db: PoolClient; consumer: string };
 export interface PostgresKernelOptions {
   // Captured on new executions. Absence keeps permanent legacy readback.
@@ -1864,30 +1887,123 @@ export class PostgresKernel implements DurableKernel {
       return this.op(tx, id);
     });
   }
+  // A live holder is a conflict. Only expiry, its own release, or proof that its
+  // exact engine retired permits transfer; none closes or reassigns its work.
+  async acquireOwnership(
+    context: TrustedContext,
+    worker: string,
+    engine?: OwnerEngine,
+    retired?: RetiredOwner,
+  ): Promise<number> {
+    uuid(worker);
+    engine = captureEngine(engine);
+    const proven = retired && { ...captureEngine(retired)!, epoch: retired.epoch };
+    if (proven) {
+      integer(proven.epoch, Number.MAX_SAFE_INTEGER);
+      if (engine?.originRef !== proven.originRef || engine.incarnation === proven.incarnation) {
+        throw new KernelError("invalid");
+      }
+    }
+    return this.transaction(context, async (tx) => {
+      const current = await this.owner(tx);
+      if (
+        proven &&
+        Number(current.owner_epoch) === proven.epoch &&
+        current.owner_origin_ref === proven.originRef &&
+        current.owner_incarnation === proven.incarnation
+      ) {
+        // The expired lease cannot renew, so a surviving control process of the
+        // retired engine is fenced by every existing lease check from here on.
+        await tx.db.query(
+          `UPDATE workers SET lease_until=clock_timestamp() WHERE consumer=$1 AND worker=$2
+          AND lease_until>clock_timestamp()`,
+          [tx.consumer, current.owner_worker],
+        );
+      }
+      const held = await tx.db.query(
+        `SELECT 1 FROM workers WHERE consumer=$1 AND worker<>$2
+        AND lease_until>clock_timestamp() LIMIT 1`,
+        [tx.consumer, worker],
+      );
+      if (held.rowCount !== null && held.rowCount !== 0) {
+        throw new KernelError("conflict");
+      }
+      if (current.owner_worker !== worker) {
+        await tx.db.query(
+          `UPDATE consumers SET owner_worker=$2,owner_epoch=owner_epoch+1,
+          owner_origin_ref=$3,owner_incarnation=$4 WHERE consumer=$1`,
+          [tx.consumer, worker, engine?.originRef ?? null, engine?.incarnation ?? null],
+        );
+      }
+      await this.renew(tx, worker);
+      return Number((await this.owner(tx)).owner_epoch);
+    });
+  }
+  // Selector for the protected receipt lookup; grants nothing by itself.
+  async currentOwner(context: TrustedContext): Promise<RetiredOwner | undefined> {
+    return this.read(context, async (tx) => {
+      const row = await this.owner(tx);
+      return row.owner_origin_ref === null || row.owner_incarnation === null
+        ? undefined
+        : {
+            epoch: Number(row.owner_epoch),
+            originRef: row.owner_origin_ref,
+            incarnation: row.owner_incarnation,
+          };
+    });
+  }
+  // Only after the caller has positively stopped its own work. Anything still
+  // in flight stays occupied and is classified exactly as after owner loss.
+  async releaseOwnership(context: TrustedContext, worker: string): Promise<void> {
+    uuid(worker);
+    return this.transaction(context, async (tx) => {
+      await tx.db.query(
+        `UPDATE workers w SET lease_until=clock_timestamp() FROM consumers c
+        WHERE w.consumer=$1 AND w.worker=$2 AND w.lease_until>clock_timestamp()
+        AND c.consumer=w.consumer AND c.owner_worker=w.worker`,
+        [tx.consumer, worker],
+      );
+    });
+  }
   async heartbeat(context: TrustedContext, worker: string): Promise<void> {
     uuid(worker);
     return this.transaction(context, async (tx) => {
-      // Only expired enrollment with no accepted work may release a prepaid
-      // slot. Excluding this UUID preserves the expired-lease renewal denial.
-      await tx.db.query(
-        `DELETE FROM ag_kernel.workers w WHERE w.consumer=$1 AND w.worker<>$2
-        AND w.lease_until<=clock_timestamp()
-        AND NOT EXISTS (SELECT 1 FROM ag_kernel.candidates c WHERE c.consumer=w.consumer AND c.worker=w.worker)
-        AND NOT EXISTS (SELECT 1 FROM ag_kernel.requests r WHERE r.consumer=w.consumer AND r.worker=w.worker)
-        AND NOT EXISTS (SELECT 1 FROM ag_kernel.cleanup j WHERE j.consumer=w.consumer AND j.worker=w.worker)
-        AND NOT EXISTS (SELECT 1 FROM ag_management.candidate_journal j WHERE j.consumer=w.consumer AND j.worker=w.worker)`,
-        [tx.consumer, worker],
-      );
-      const r = await tx.db.query(
-        `INSERT INTO workers(consumer,worker,lease_until)
-        VALUES ($1,$2,clock_timestamp()+$3*interval '1 millisecond') ON CONFLICT (consumer,worker)
-        DO UPDATE SET lease_until=excluded.lease_until WHERE workers.lease_until>clock_timestamp() RETURNING worker`,
-        [tx.consumer, worker, this.bounds.workerLeaseMs],
-      );
-      if (r.rowCount === null || r.rowCount === 0) {
+      const { owner_worker: owner } = await this.owner(tx);
+      if (owner !== null && owner !== worker) {
         throw new KernelError("denied");
       }
+      await this.renew(tx, worker);
     });
+  }
+  private async owner(tx: ReadTx): Promise<OwnerRow> {
+    return this.one<OwnerRow>(
+      tx,
+      `SELECT owner_worker,owner_epoch,owner_origin_ref,owner_incarnation
+      FROM consumers WHERE consumer=$1`,
+      [tx.consumer],
+    );
+  }
+  private async renew(tx: Tx, worker: string): Promise<void> {
+    // Only expired enrollment with no accepted work may release a prepaid
+    // slot. Excluding this UUID preserves the expired-lease renewal denial.
+    await tx.db.query(
+      `DELETE FROM ag_kernel.workers w WHERE w.consumer=$1 AND w.worker<>$2
+      AND w.lease_until<=clock_timestamp()
+      AND NOT EXISTS (SELECT 1 FROM ag_kernel.candidates c WHERE c.consumer=w.consumer AND c.worker=w.worker)
+      AND NOT EXISTS (SELECT 1 FROM ag_kernel.requests r WHERE r.consumer=w.consumer AND r.worker=w.worker)
+      AND NOT EXISTS (SELECT 1 FROM ag_kernel.cleanup j WHERE j.consumer=w.consumer AND j.worker=w.worker)
+      AND NOT EXISTS (SELECT 1 FROM ag_management.candidate_journal j WHERE j.consumer=w.consumer AND j.worker=w.worker)`,
+      [tx.consumer, worker],
+    );
+    const r = await tx.db.query(
+      `INSERT INTO workers(consumer,worker,lease_until)
+      VALUES ($1,$2,clock_timestamp()+$3*interval '1 millisecond') ON CONFLICT (consumer,worker)
+      DO UPDATE SET lease_until=excluded.lease_until WHERE workers.lease_until>clock_timestamp() RETURNING worker`,
+      [tx.consumer, worker, this.bounds.workerLeaseMs],
+    );
+    if (r.rowCount === null || r.rowCount === 0) {
+      throw new KernelError("denied");
+    }
   }
   private async reconcileRequests(
     tx: Tx,
