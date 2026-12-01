@@ -13,5 +13,6 @@ export {
   runtimeFailureDiagnostic,
   writeRuntimeFailureDiagnostic,
   startService,
+  waitForOwnership,
 } from "./service-runtime.ts";
 export type { ProcessBinding, Retirement, Service } from "./service-runtime.ts";
