@@ -10,7 +10,8 @@ Use the [documentation map](docs/README.md) to select the owning contract, integ
   Never use real user projects as smoke fixtures.
 - Hosted workers use explicit gpt-6.1-sol and serviceTier default. PR review uses
   xhigh effort. Return patches/evidence; the orchestrator commits after checking
-  author and committer are iliya <iliyazelenkog@gmail.com>.
+  the actual author and committer identities and preserving existing contributor
+  attribution. Follow the [central authorship policy](https://github.com/agent-teams-ai/.github/blob/main/GOVERNANCE.md#contributor-identity-and-agent-environments).
 - Preserve others' changes. Use conventional branch prefixes and commits.
 - Use Node 26.11.1 as the active default and retain the required Node 24.21.0
   compatibility lanes. Existing engine ranges accept both; dependency versions
