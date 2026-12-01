@@ -93,6 +93,12 @@ Migration test начинает с текущих browser/device prepared/entere
 
 ### 3.3. Review Router application + browser
 
+Это проверки продукта Review Router; они не входят в обязательный Gateway
+producer gate. Закреплённый RR browser использует собственный Gateway fixture,
+поэтому его результат не является проверкой изменённого Gateway. Отдельная
+квалификация RR запускается при изменении её входов или явно вручную; правила
+выбора и граница самостоятельного Gateway описаны в §9.
+
 Новый narrow slice получает Foundation rejecting fixtures, composition test и behavioral tests visibility. Существующие tests account-limits сохраняются как independent regression oracle после extraction общего resolver: quota refresh, токены и статусная модель не меняются.
 
 Composition evidence включает существующие `checkModuleLayout`, `checkWiring` с independent oracle/wrong-binding mutant и isolate/smoke реального root. Проверка пассивности `prepare/run` отдельно доказывает отсутствие SDK/SQL/authorization effects до вызова API. New paths реально включены в modular/architecture commands и strict TS project; test за пределами CI не считается gate.
@@ -100,6 +106,13 @@ Composition evidence включает существующие `checkModuleLayou
 Browser tests репрезентативны: один key flow, Codex import, reconnect, long/missing/stale values, оба theme и узкий viewport, clear secret на submit/close/owner/provider switch, selected account hydration. Не размножать одинаковые UI tests на каждого provider, если они используют один input-kind component. Provider semantics проверяются native.
 
 ### 3.4. Joined и live
+
+Самостоятельный Gateway прогон использует существующий `native-cli/joined.ts`
+без provider arguments: реальные Claude Code и Codex проходят через текущий
+Gateway, Native и PostgreSQL. Отдельный consumer compatibility прогон добавляет
+закреплённые RR/Action, provider receipts, полную native-method matrix и прежние
+проверки sandbox/lifecycle. Отсутствие выбранного consumer прогона не объявляется
+его успешным выполнением.
 
 Один синтетический полный путь `native → Gateway → packed SDK → RR` проверяет сборку contract/metadata/import readback. Для Anthropic/Gemini отдельная joined protocol qualification доказывает реальный runner/tool flow. Переиспользовать existing harness, а не создавать второй orchestrator.
 
@@ -347,3 +360,65 @@ Action и CLI — проверенные входы полного joined test, 
 Ordinary Actions workflows форка Sub2API приостановлены GitHub; это подтверждено официальной страницей Actions. Настройки не обходились. Native code квалифицируется закреплёнными бинарями через существующий Gateway CI; paused fork workflow не объявляется успешным.
 
 Live login на реальном платном аккаунте, production deployment, массовая миграция аккаунтов и public SDK registry publication не входят в разрешённый итог. Синтетические upstreams явно обозначены; они не доказывают текущие live entitlement или доступность платного API.
+
+## 9. Самостоятельный Gateway CI и выбор проверок — 2 декабря 2026 года
+
+### План и границы изменения
+
+Цель — квалифицировать Gateway независимо от приложения Review Router, сохранив
+отдельный реальный путь проверки их совместимости. Основание: обязательное
+[правило CI selection and project boundaries](https://github.com/agent-teams-ai/.github/blob/main/docs/engineering-quality-standard.md#ci-selection-and-project-boundaries).
+Исходная ревизия Gateway: `eef336ae28e695b24cc3d2ca8632d6a3074b3fca`.
+
+1. Вынести существующий native client job в переиспользуемый workflow с двумя
+   явными маршрутами. Самостоятельный маршрут не получает RR/Action checkout;
+   совместный сохраняет существующий `run-profile.ts` и все его assertions.
+2. Оставить stable Gateway gates `qualify`, `kernel`, `fullstack`,
+   `native_client_gate`; добавить самостоятельный RR compatibility workflow.
+   RR browser больше не является prerequisite Gateway gate.
+3. Добавить небольшой dependency-free selector с явной картой входов. Выполнять
+   код selector из точного event base, получать полный локальный Git diff,
+   сохранять source identities и причины выбора. Неизвестные входы выбирают
+   все потенциально затронутые suites; ошибки истории завершают классификацию
+   отказом. Первое внедрение без selector в base выбирает полный набор.
+4. Проверить реальные временные Git histories, отрицательные исходы aggregate,
+   обе Node lanes, положительный CI нового самостоятельного и совместного
+   маршрутов. После внедрения проверить реальный несвязанный diff с правилами
+   уже из base. Записать точные результаты; queued, cancelled и skipped не
+   являются свидетельством успешного выполнения E2E.
+
+Сложность средняя: меняются orchestration и выбор, но production API, Go-код,
+инвентарь provider methods, timeout/retry policy и PR #129 не изменяются.
+Основной риск — забытая RR зависимость внутри native job; её проверяет реальный
+самостоятельный прогон без подготовки RR. Надёжность обеспечивают прежние
+lifecycle/security assertions совместного маршрута, отдельные Gateways tests
+и fail-closed aggregate. До завершения CI уверенность в runtime-разделении
+средняя; статическое ревью само по себе не доказывает новый Docker invocation.
+
+### Владение и отбор
+
+| Набор | Владелец и входы |
+| --- | --- |
+| Package/SDK | Gateway package, consumers, сборка, docs validation и их конфигурация |
+| Kernel/full-stack/native clients | Текущий Gateway candidate, SDK, private service, migrations, fixtures и транзитивные runtime inputs |
+| Fixed Native state/rollback | Закреплённый Native source/base, caller и toolchain; не новая Gateway-candidate evidence |
+| RR compatibility | Реальный Gateway candidate и закреплённые RR/Action/old-reader; SDK, service/migrations, joined fixtures и их runtime closure |
+| RR frontend | Только собственные закреплённые RR/browser inputs или явный ручной запуск; собственный fixture не заменяет Gateway integration |
+
+`workflow_dispatch` запускает полный принадлежащий workflow набор. PR workflow
+всегда начинается классификацией; top-level path filters не используются.
+Выбранный job обязан завершиться `success`; невыбранный обязан быть `skipped`
+с причиной `not affected` из успешной классификации. Missing, failure,
+cancelled и неожиданный skip отклоняются. Обычный Gateway PR может затрагивать
+реальную consumer совместимость, но это не основание запускать RR organization
+settings browser.
+
+Защита selector от candidate edits не делает изменяемый PR workflow YAML
+неизменяемым. Изменения workflow остаются под обязательным owner review;
+самостоятельный required protected-workflow механизм не объявляется установленным.
+Существующая main protection и исключение владельца не меняются.
+
+### Свидетельства внедрения
+
+План принят к реализации. Завершённые проверки и ссылка на implementation PR
+будут записаны после получения фактических результатов.

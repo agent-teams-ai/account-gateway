@@ -1,0 +1,115 @@
+name: Select affected qualification inputs
+on:
+  workflow_call:
+    outputs:
+      package:
+        value: ${{ jobs.select.outputs.package }}
+      kernel:
+        value: ${{ jobs.select.outputs.kernel }}
+      fullstack:
+        value: ${{ jobs.select.outputs.fullstack }}
+      native:
+        value: ${{ jobs.select.outputs.native }}
+      native_pin:
+        value: ${{ jobs.select.outputs.native_pin }}
+      rr_compatibility:
+        value: ${{ jobs.select.outputs.rr_compatibility }}
+      rr_frontend:
+        value: ${{ jobs.select.outputs.rr_frontend }}
+      candidate_sha:
+        value: ${{ jobs.select.outputs.candidate_sha }}
+      selector_revision:
+        value: ${{ jobs.select.outputs.selector_revision }}
+      receipt_sha256:
+        value: ${{ jobs.select.outputs.receipt_sha256 }}
+permissions:
+  contents: read
+jobs:
+  select:
+    runs-on: ubuntu-latest
+    outputs:
+      package: ${{ steps.select.outputs.package }}
+      kernel: ${{ steps.select.outputs.kernel }}
+      fullstack: ${{ steps.select.outputs.fullstack }}
+      native: ${{ steps.select.outputs.native }}
+      native_pin: ${{ steps.select.outputs.native_pin }}
+      rr_compatibility: ${{ steps.select.outputs.rr_compatibility }}
+      rr_frontend: ${{ steps.select.outputs.rr_frontend }}
+      candidate_sha: ${{ steps.select.outputs.candidate_sha }}
+      selector_revision: ${{ steps.select.outputs.selector_revision }}
+      receipt_sha256: ${{ steps.select.outputs.receipt_sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "26.11.1"
+      - name: Classify the complete event diff using base-owned rules
+        id: select
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { execFileSync } from 'node:child_process';
+          import { createHash } from 'node:crypto';
+          import { appendFileSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+          import { join } from 'node:path';
+          const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
+          const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).trim();
+          const eventName = process.env.GITHUB_EVENT_NAME;
+          assert.ok(['pull_request', 'workflow_dispatch'].includes(eventName), 'supported event');
+          const head = eventName === 'pull_request' ? event.pull_request?.head?.sha : process.env.GITHUB_SHA;
+          const base = eventName === 'pull_request' ? event.pull_request?.base?.sha : head;
+          for (const sha of [base, head]) assert.match(sha ?? '', /^[a-f0-9]{40}$/);
+          assert.equal(git('rev-parse', 'HEAD'), head, 'checkout must equal event candidate');
+          if (eventName === 'pull_request') {
+            assert.ok(Number.isSafeInteger(event.number) && event.number > 0, 'PR identity');
+            // Fetch fork objects through the base repository, never a candidate-controlled URL.
+            git('fetch', '--no-tags', 'origin', base,
+              `+refs/pull/${event.number}/head:refs/ci/event-head`);
+            assert.equal(git('rev-parse', 'refs/ci/event-head'), head, 'event head changed during fetch');
+          }
+          git('cat-file', '-e', `${base}^{commit}`);
+          git('cat-file', '-e', `${head}^{commit}`);
+          assert.equal(git('rev-parse', '--is-shallow-repository'), 'false', 'complete history required');
+          const path = 'scripts/ci-select.mjs';
+          const entry = git('ls-tree', base, '--', path);
+          const bootstrap = entry === '';
+          const selectorRevision = bootstrap ? head : base;
+          if (!bootstrap) assert.match(entry, /^100644 blob [a-f0-9]{40}\tscripts\/ci-select\.mjs$/);
+          const temporary = mkdtempSync(join(process.env.RUNNER_TEMP, 'gateway-selection-'));
+          const script = join(temporary, 'ci-select.mjs');
+          writeFileSync(script, execFileSync('git', ['show', `${selectorRevision}:${path}`]), { flag: 'wx' });
+          const receiptPath = join(temporary, 'selection.json');
+          execFileSync(process.execPath, [script, '--repo', process.cwd(), '--event', process.env.GITHUB_EVENT_PATH,
+            '--output', receiptPath, '--source-revision', base, ...(bootstrap ? ['--bootstrap'] : [])], { stdio: 'inherit' });
+          const receipt = JSON.parse(readFileSync(receiptPath, 'utf8'));
+          const groups = ['package', 'kernel', 'fullstack', 'native', 'native_pin', 'rr_compatibility', 'rr_frontend'];
+          for (const group of groups) {
+            assert.equal(typeof receipt.selected?.[group], 'boolean', `${group} decision required`);
+            // Initial adoption has no prior selector. It may never authorize its own omission.
+            if (bootstrap) assert.equal(receipt.selected[group], true, 'bootstrap must qualify all groups');
+            appendFileSync(process.env.GITHUB_OUTPUT, `${group}=${receipt.selected[group]}\n`);
+          }
+          appendFileSync(process.env.GITHUB_OUTPUT,
+            `candidate_sha=${head}\nselector_revision=${selectorRevision}\n` +
+            `receipt_sha256=${createHash('sha256').update(readFileSync(receiptPath)).digest('hex')}\nreceipt_path=${receiptPath}\n`);
+          const summary = [
+            '## Qualification selection', '',
+            `- Event: \`${eventName}\``, `- Candidate: \`${head}\``, `- Event base: \`${base}\``,
+            `- Selector source: \`${selectorRevision}\`${bootstrap ? ' (full bootstrap)' : ''}`, '',
+            '| Suite | Decision | Reason |', '| --- | --- | --- |',
+            ...groups.map(group => `| ${group} | ${receipt.selected[group] ? 'selected' : 'not affected'} | ${JSON.stringify(receipt.reasons[group]).replaceAll('|', '&#124;').replaceAll('<', '&lt;')} |`),
+            '', 'An omitted suite is not an executed E2E pass.', '',
+          ];
+          appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary.join('\n'));
+          NODE
+      - name: Preserve the complete input-bound decision
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-selection
+          path: ${{ steps.select.outputs.receipt_path }}
+          if-no-files-found: error
+          retention-days: 14
