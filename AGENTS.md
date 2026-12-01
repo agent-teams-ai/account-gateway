@@ -52,4 +52,7 @@ Use the [documentation map](docs/README.md) to select the owning contract, integ
   `65-live-coding-plan-model-catalog.md` and `68-nvidia-live-model-catalog.md`
   in the ReviewRouter repository (777genius/review-router-ai).
 
+For CI work, follow the mandatory [change selection and project boundaries](https://github.com/agent-teams-ai/.github/blob/main/docs/engineering-quality-standard.md#ci-selection-and-project-boundaries)
+rule and its linked implementation guide. Keep adoption evidence in this repository.
+
 Use [docs/.agents/skills/docs-authoring/SKILL.md](docs/.agents/skills/docs-authoring/SKILL.md) for documentation.
