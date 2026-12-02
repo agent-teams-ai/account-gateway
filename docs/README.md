@@ -41,3 +41,9 @@ These source-bound records are useful for tracing earlier patches and reviews, n
 ## Document organization
 
 The `docs/reference/` collection owns the maintained native-account documents and qualification references. New artifacts follow the [local authoring skill](.agents/skills/docs-authoring/SKILL.md) and the declared profile; do not invent artifact types or move historical records solely for cosmetic consistency. Keep this navigation separate from accepted contracts, proposed plans and source-bound evidence.
+
+## Paradev implementation reference (2026-12-02; advisory)
+
+[Central source-pinned research dossier](https://github.com/agent-teams-ai/engineering-research/blob/bac02d07ee3bce3a0b4b2efd318ce0510c9597e7/docs/competitors/competitor-watchlist.md#paradev-targeted-source-audit-2026-12-02) (PD-04, PD-13, PD-16). Study provider integration and remote host access boundaries. Preserve account/credential custody and provider authorization; no credential extraction, unauthorized subscription access or changes to account-gateway contracts are authorized.
+
+Reference only: inspected source and documented claims, no executed competitor benchmark or adoption. Reconcile current owner evidence, existing contracts and counterexamples before considering a change; no new implementation is authorized by this link.
