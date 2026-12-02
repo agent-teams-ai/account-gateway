@@ -10,7 +10,11 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  selection:
+    uses: ./.github/workflows/ci-selection.yaml
   qualify_runtime:
+    needs: selection
+    if: ${{ needs.selection.outputs.package == 'true' }}
     name: qualify (Node ${{ matrix.node }})
     runs-on: ubuntu-latest
     strategy:
@@ -24,6 +28,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Verify event-bound candidate before repository execution
+        env:
+          CANDIDATE_SHA: ${{ needs.selection.outputs.candidate_sha }}
+          EVENT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          test "$CANDIDATE_SHA" = "$EVENT_SHA"
+          test "$(git rev-parse HEAD)" = "$EVENT_SHA"
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: ${{ matrix.node }}
@@ -173,11 +185,51 @@ jobs:
           if-no-files-found: error
           retention-days: 14
   qualify:
-    needs: qualify_runtime
+    needs: [selection, qualify_runtime]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     steps:
-      - name: Require both Node runtime lanes
+      - name: Require successful classification
         env:
-          LANE_RESULT: ${{ needs.qualify_runtime.result }}
-        run: test "$LANE_RESULT" = success
+          CLASSIFIER_RESULT: ${{ needs.selection.result }}
+          CANDIDATE_SHA: ${{ needs.selection.outputs.candidate_sha }}
+          EVENT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          test "$CLASSIFIER_RESULT" = success
+          test "$CANDIDATE_SHA" = "$EVENT_SHA"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.selection.outputs.selector_revision }}
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "26.11.1"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ci-selection
+          path: ${{ runner.temp }}/ci-selection
+      - name: Require every selected suite and explain omissions
+        env:
+          CI_SELECTION_SHA256: ${{ needs.selection.outputs.receipt_sha256 }}
+          CI_RESULTS: '{"package":"${{ needs.qualify_runtime.result }}"}'
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { execFileSync } from 'node:child_process';
+          import { createHash } from 'node:crypto';
+          import { appendFileSync, readFileSync } from 'node:fs';
+          import { join } from 'node:path';
+          const path = join(process.env.RUNNER_TEMP, 'ci-selection/selection.json');
+          const receipt = readFileSync(path);
+          assert.equal(createHash('sha256').update(receipt).digest('hex'), process.env.CI_SELECTION_SHA256,
+            'selection artifact must match the successful classifier output');
+          const selection = JSON.parse(receipt);
+          for (const [group, result] of Object.entries(JSON.parse(process.env.CI_RESULTS))) {
+            assert.equal(typeof selection.selected[group], 'boolean');
+            assert.equal(result, selection.selected[group] ? 'success' : 'skipped', `${group}: unexpected outcome`);
+            execFileSync(process.execPath, ['scripts/ci-select.mjs', '--gate', group, '--selection', path,
+              '--result', result, '--classifier-result', 'success'], { stdio: 'inherit' });
+            appendFileSync(process.env.GITHUB_STEP_SUMMARY,
+              `- ${group}: ${selection.selected[group] ? 'selected; passed' : 'not affected; not executed'}\n`);
+          }
+          NODE

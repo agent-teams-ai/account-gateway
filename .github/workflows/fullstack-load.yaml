@@ -15,7 +15,11 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  selection:
+    uses: ./.github/workflows/ci-selection.yaml
   fullstack_runtime:
+    needs: selection
+    if: ${{ needs.selection.outputs.fullstack == 'true' }}
     name: full-stack (${{ matrix.suite }}, Node ${{ matrix.node }})
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -24,7 +28,7 @@ jobs:
       matrix:
         include: ${{ fromJSON(inputs.suite == 'smoke' && '[{"node":"26.11.1","suite":"smoke","cpus":2,"memory":"4g","descriptors":4096},{"node":"24.21.0","suite":"smoke","cpus":2,"memory":"4g","descriptors":4096}]' || '[{"node":"26.11.1","suite":"all","cpus":2,"memory":"4g","descriptors":4096},{"node":"24.21.0","suite":"all","cpus":2,"memory":"4g","descriptors":4096},{"node":"26.11.1","suite":"scale-streams","cpus":2,"memory":"4g","descriptors":16384},{"node":"26.11.1","suite":"scale-arrivals","cpus":2,"memory":"4g","descriptors":16384},{"node":"26.11.1","suite":"sustained-arrivals","cpus":2,"memory":"4g","descriptors":16384},{"node":"26.11.1","suite":"large-context","cpus":2,"memory":"4g","descriptors":4096},{"node":"26.11.1","suite":"heavy-output","cpus":2,"memory":"4g","descriptors":4096}]') }}
     env:
-      NPM_CONFIG_ENGINE_STRICT: 'true'
+      NPM_CONFIG_ENGINE_STRICT: "true"
       LOAD_SUITE: ${{ matrix.suite }}
       NATIVE_COMMIT: 2d5f681a627aa1410d08a6d2e568c86f47fca449
       PG_IMAGE: postgres:17.10@sha256:7958605b474b3d264a969cb3a123d6aa00ad1e1fe9da8a69984dabb704d93317
@@ -33,11 +37,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Verify event-bound candidate before repository execution
+        env:
+          CANDIDATE_SHA: ${{ needs.selection.outputs.candidate_sha }}
+          EVENT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          test "$CANDIDATE_SHA" = "$EVENT_SHA"
+          test "$(git rev-parse HEAD)" = "$EVENT_SHA"
       # Node 26 has no bundled Corepack. Retain Node 24's qualified Corepack
       # entrypoint, then run it using the selected runtime and pinned pnpm.
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: '24.21.0'
+          node-version: "24.21.0"
       - name: Retain bundled Corepack entrypoint
         run: |
           corepack_entry="$(dirname "$(dirname "$(command -v node)")")/lib/node_modules/corepack/dist/corepack.js"
@@ -48,7 +60,7 @@ jobs:
           node-version: ${{ matrix.node }}
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
-          go-version: '1.27.4'
+          go-version: "1.27.4"
           cache: false
       - name: Prepare task-owned tool, dependency and build directories
         run: |
@@ -189,11 +201,51 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
   fullstack:
-    needs: fullstack_runtime
+    needs: [selection, fullstack_runtime]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     steps:
-      - name: Require every selected Node lane and qualification profile
+      - name: Require successful classification
         env:
-          LANE_RESULT: ${{ needs.fullstack_runtime.result }}
-        run: test "$LANE_RESULT" = success
+          CLASSIFIER_RESULT: ${{ needs.selection.result }}
+          CANDIDATE_SHA: ${{ needs.selection.outputs.candidate_sha }}
+          EVENT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          test "$CLASSIFIER_RESULT" = success
+          test "$CANDIDATE_SHA" = "$EVENT_SHA"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.selection.outputs.selector_revision }}
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "26.11.1"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ci-selection
+          path: ${{ runner.temp }}/ci-selection
+      - name: Require every selected suite and explain omissions
+        env:
+          CI_SELECTION_SHA256: ${{ needs.selection.outputs.receipt_sha256 }}
+          CI_RESULTS: '{"fullstack":"${{ needs.fullstack_runtime.result }}"}'
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { execFileSync } from 'node:child_process';
+          import { createHash } from 'node:crypto';
+          import { appendFileSync, readFileSync } from 'node:fs';
+          import { join } from 'node:path';
+          const path = join(process.env.RUNNER_TEMP, 'ci-selection/selection.json');
+          const receipt = readFileSync(path);
+          assert.equal(createHash('sha256').update(receipt).digest('hex'), process.env.CI_SELECTION_SHA256,
+            'selection artifact must match the successful classifier output');
+          const selection = JSON.parse(receipt);
+          for (const [group, result] of Object.entries(JSON.parse(process.env.CI_RESULTS))) {
+            assert.equal(typeof selection.selected[group], 'boolean');
+            assert.equal(result, selection.selected[group] ? 'success' : 'skipped', `${group}: unexpected outcome`);
+            execFileSync(process.execPath, ['scripts/ci-select.mjs', '--gate', group, '--selection', path,
+              '--result', result, '--classifier-result', 'success'], { stdio: 'inherit' });
+            appendFileSync(process.env.GITHUB_STEP_SUMMARY,
+              `- ${group}: ${selection.selected[group] ? 'selected; passed' : 'not affected; not executed'}\n`);
+          }
+          NODE

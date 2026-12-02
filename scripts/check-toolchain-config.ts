@@ -43,7 +43,8 @@ export async function checkToolchainConfiguration(root: string): Promise<void> {
   // The maintained CI profile is closed: mandatory quality steps surround only
   // the reviewed failure-only formatter diagnostic; other forms need policy review.
   const checkpoint = await readFile(resolve(root, ".github/workflows/checkpoint-a.yaml"), "utf8");
-  const laneStart = checkpoint.indexOf("\njobs:\n  qualify_runtime:\n");
+  const jobsStart = checkpoint.indexOf("\njobs:\n");
+  const laneStart = checkpoint.indexOf("\n  qualify_runtime:\n", jobsStart);
   const laneEnd = checkpoint.indexOf("\n  qualify:\n", laneStart);
   const runner = 'node "$RUNNER_TEMP/gateway-pnpm/node_modules/pnpm/bin/pnpm.cjs" run ';
   const qualitySteps = [
@@ -62,7 +63,8 @@ export async function checkToolchainConfiguration(root: string): Promise<void> {
   const qualityStart = lane.indexOf(qualitySteps);
   const nextStep = lane.indexOf("\n      - ", qualityStart + qualitySteps.length);
   if (
-    laneStart < 0 ||
+    jobsStart < 0 ||
+    laneStart < jobsStart ||
     laneEnd < laneStart ||
     qualityStart < 0 ||
     nextStep < 0 ||
