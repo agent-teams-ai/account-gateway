@@ -23,6 +23,7 @@ jobs:
         node: ["26.11.1", "24.21.0"]
     env:
       CANDIDATE_SHA: ${{ inputs.candidate_sha }}
+      EVENT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
       NATIVE_CLIENT_SCOPE: ${{ inputs.review_router && 'gateway-native-review-router' || 'gateway-native' }}
       REVIEW_ROUTER_ENABLED: ${{ inputs.review_router }}
       NPM_CONFIG_ENGINE_STRICT: "true"
@@ -35,10 +36,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: ${{ inputs.candidate_sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: Record selected scope and exact source identities
         run: |
+          case "$GITHUB_EVENT_NAME" in
+            pull_request|workflow_dispatch) ;;
+            *) echo "Unsupported qualification event" >&2; exit 1 ;;
+          esac
           [[ "$CANDIDATE_SHA" =~ ^[a-f0-9]{40}$ ]]
+          test "$CANDIDATE_SHA" = "$EVENT_SHA"
           test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
           test -z "$(git status --porcelain --untracked-files=all)"
           {
