@@ -368,10 +368,12 @@ export function createFacade(options: FacadeOptions): Server {
     uuid(enrollment.worker);
   }
   const transport = options.transport;
-  const requireCurrent = (grant: Grant): void => {
+  const requireCurrent = (grant: Grant, exactOwnClose = false): void => {
     if (
       !bearers.current(grant) ||
-      (grant.role === "execution" && Date.parse(grant.saved.admission.expiresAt) <= Date.now())
+      (grant.role === "execution" &&
+        !exactOwnClose &&
+        Date.parse(grant.saved.admission.expiresAt) <= Date.now())
     ) {
       throw new KernelError("denied");
     }
@@ -766,7 +768,13 @@ export function createFacade(options: FacadeOptions): Server {
             send(res, c.safeError, safe("unauthenticated", "not_dispatched"), 401);
             return;
           }
-          requireCurrent(grant);
+          // Expiry ends admission, but the original capability must still be able
+          // to acknowledge cleanup. Raw equality excludes query and normalized routes.
+          const exactOwnClose =
+            grant.role === "execution" &&
+            req.method === "POST" &&
+            req.url === `/v1/executions/${grant.saved.admission.executionRef}/close`;
+          requireCurrent(grant, exactOwnClose);
           const context = captureContext(grant);
           if (
             !nonempty(req.url) ||
@@ -1504,7 +1512,7 @@ export function createFacade(options: FacadeOptions): Server {
             if (method === "POST" && match[4]) {
               const input = parse(c.close, strictJSON(await body(req, ingressBytes), true));
               identity = { operationRef: input.operationId };
-              requireCurrent(grant);
+              requireCurrent(grant, exactOwnClose);
               uncertain = true;
               send(
                 res,
