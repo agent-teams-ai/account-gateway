@@ -5409,3 +5409,189 @@ void test("quota refresh is additive, owner fenced and unavailable on old native
     await old.close();
   }
 });
+
+void test("expired execution capability permits only exact own close and retains revocation", async () => {
+  const f = await sourceHTTP(true);
+  try {
+    const { account, profile, generation } = modelAccount(f);
+    const executionRef = randomUUID();
+    const saved: SavedExecution = {
+      generation,
+      state: "open",
+      dispatchAllowed: true,
+      admission: {
+        executionRef,
+        issuerEpoch: await f.kernel.issuer(f.context),
+        invocationRef: "expired-close",
+        attemptRef: "attempt",
+        accountRef: account.accountRef,
+        authorizationEpoch: 1,
+        subjectRef: "subject",
+        policyRevision: 1,
+        bindingRevision: 1,
+        profileId: profile.profile,
+        limits: profile.limits,
+        expiresAt: new Date(Date.now() - 1).toISOString(),
+      },
+    };
+    f.executions.set(f.scopeKey(f.context, executionRef), saved);
+    const token = "source-expired-close-execution";
+    f.control.bearers.replace([
+      ...f.cfg.bearers,
+      {
+        role: "execution",
+        consumerId: f.context.consumerId,
+        token,
+        saved,
+      },
+    ]);
+    const route = `/v1/executions/${executionRef}`;
+    const input = { operationId: randomUUID(), reason: "completed" };
+    const nativeBefore = f.seen.length;
+    for (const [path, body] of [
+      [route, undefined],
+      [route + "/requests/" + randomUUID(), undefined],
+      ["/v1/operations/" + randomUUID(), undefined],
+      [route + "/requests", {}],
+      ["/internal/v1/run-access", {}],
+      ["/v1/responses", {}],
+      [route + "/renew", {}],
+      [route + "/close?extra=1", input],
+      [route + "/close/", input],
+      [route + "/close/retry-proof", input],
+      [`/v1/executions/${randomUUID()}/close`, input],
+    ] as const) {
+      const reply = await f.publicCall(path, body, token);
+      assert.equal(reply.status, 403, path);
+      assert.equal(((await reply.json()) as { effect: string }).effect, "not_dispatched");
+    }
+    // Send raw targets: fetch would normalize dot segments and fragments.
+    const rawClose = (target: string, value: string) =>
+      new Promise<number>((resolve, reject) => {
+        const req = request(
+          f.facadeOrigin,
+          {
+            method: "POST",
+            path: target,
+            headers: {
+              authorization: "Bearer " + token,
+              "content-type": "application/json",
+              accept: "application/json",
+            },
+          },
+          (res) => {
+            res.resume();
+            res.on("end", () => {
+              resolve(res.statusCode!);
+            });
+          },
+        );
+        req.on("error", reject);
+        req.end(value);
+      });
+    for (const target of [
+      route + "/close?",
+      route + "/close#fragment",
+      route + "/other/../close",
+      route + "/%63lose",
+      route.replace(
+        executionRef,
+        "%" + executionRef.charCodeAt(0).toString(16) + executionRef.slice(1),
+      ) + "/close",
+    ]) {
+      assert.equal(await rawClose(target, JSON.stringify(input)), 403, target);
+    }
+    assert.equal((await f.publicCall(route + "/close", undefined, token)).status, 403);
+    for (const malformed of ["", "{", "{}", JSON.stringify({ ...input, extra: true })]) {
+      assert.equal(await rawClose(route + "/close", malformed), 400);
+    }
+    const first = await f.publicCall(route + "/close", input, token);
+    assert.equal(first.status, 200, "late close must acknowledge the original execution");
+    const expected = { operationRef: input.operationId, state: "applied" };
+    assert.deepEqual(await first.json(), expected);
+    assert.deepEqual(await (await f.publicCall(route + "/close", input, token)).json(), expected);
+    assert.equal((await f.kernel.savedExecution(f.context, executionRef)).state, "closed");
+    assert.ok(f.executionCleanup.has(f.scopeKey(f.context, executionRef)));
+    assert.equal(
+      (await f.publicCall(route + "/close", { ...input, reason: "invalid" }, token)).status,
+      400,
+    );
+    assert.equal(
+      f.seen.length,
+      nativeBefore,
+      "close and rejected routes never dispatch native work",
+    );
+    // Revoke while a slow HTTP body is in flight: the local guard must recheck.
+    const resolveExecution = f.control.bearers.resolveExecution.bind(f.control.bearers);
+    let authenticated!: () => void;
+    const captured = new Promise<void>((resolve) => {
+      authenticated = resolve;
+    });
+    f.control.bearers.resolveExecution = async (...args) => {
+      const grant = await resolveExecution(...args);
+      setImmediate(authenticated);
+      return grant;
+    };
+    let finishBody!: () => void;
+    const delayed = new Promise<number>((resolve, reject) => {
+      const encoded = JSON.stringify({ ...input, operationId: randomUUID() });
+      const req = request(
+        f.facadeOrigin,
+        {
+          method: "POST",
+          path: route + "/close",
+          headers: {
+            authorization: "Bearer " + token,
+            "content-type": "application/json",
+            accept: "application/json",
+          },
+        },
+        (res) => {
+          res.resume();
+          res.on("end", () => {
+            resolve(res.statusCode!);
+          });
+        },
+      );
+      req.on("error", reject);
+      req.write(encoded.slice(0, 1));
+      finishBody = () => req.end(encoded.slice(1));
+    });
+    await captured;
+    f.control.bearers.replace(f.cfg.bearers);
+    finishBody();
+    assert.equal(await delayed, 403, "revocation during body read still denies cleanup");
+    assert.equal((await f.publicCall(route + "/close", input, token)).status, 401);
+  } finally {
+    await f.close();
+  }
+});
+
+void test("issued execution locator closes after expiry without remint or issuer renewal", async () => {
+  const { f, url, headers } = await quietStreamFixture(100, 200);
+  try {
+    const route = new URL(url).pathname.replace(/\/requests$/, "");
+    const token = headers.authorization.slice(7);
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 220);
+    });
+    const input = { operationId: randomUUID(), reason: "completed" };
+    const nativeBefore = f.seen.length;
+    const first = await f.publicCall(route + "/close", input, token);
+    assert.equal(first.status, 200);
+    const expected = { operationRef: input.operationId, state: "applied" };
+    assert.deepEqual(await first.json(), expected);
+    assert.deepEqual(await (await f.publicCall(route + "/close", input, token)).json(), expected);
+    assert.equal((await f.publicCall(route, undefined, token)).status, 403);
+    assert.equal((await f.publicCall(route + "/requests", {}, token)).status, 403);
+    assert.equal(f.seen.length, nativeBefore);
+    f.control.bearers.replace(f.cfg.bearers.filter((grant) => grant.role !== "run-control"));
+    assert.equal(
+      (await f.publicCall(route + "/close", input, token)).status,
+      401,
+      "replacing the original issuer revokes the expired locator too",
+    );
+  } finally {
+    await f.close();
+  }
+});
