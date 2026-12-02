@@ -18,7 +18,15 @@ import { dirname, isAbsolute, join, resolve as resolvePath } from "node:path";
 import { fileURLToPath } from "node:url";
 import { connect, createServer } from "node:net";
 import { setTimeout as delay } from "node:timers/promises";
-import { bounds, check, scenarios, baselineScenarios, isNonemptyString } from "./model.ts";
+import {
+  bounds,
+  check,
+  scenarios,
+  baselineScenarios,
+  isNonemptyString,
+  ownerFailoverSuite,
+  ownerFailoverScenarios,
+} from "./model.ts";
 import { sha256 } from "./fixture.ts";
 import type { Fixture } from "./fixture.ts";
 import { nativeSourceCommit, migrationAdapterSource } from "./build-native-fixture.ts";
@@ -500,7 +508,7 @@ async function main() {
     "operator-absolute-paths",
   );
   check(
-    (suite === "all" || scenarios.some((name) => name === suite)) &&
+    (suite === "all" || suite === ownerFailoverSuite || scenarios.some((name) => name === suite)) &&
       Number.isSafeInteger(seed) &&
       seed >= 0 &&
       seed <= 0xffffffff,
@@ -686,13 +694,20 @@ async function main() {
         { mode: 0o600 },
       );
       stage = "workload";
+      // The owner-failover suite runs its own harness: real owner subprocesses
+      // for one consumer instead of the in-process load stand.
+      const ownerFailover = suite === ownerFailoverSuite;
       await command(
         process.execPath,
         [
           "--test",
           "--test-isolation=none",
           "--test-reporter=tap",
-          join(repo, "services/account-gateway/test/load/stand.ts"),
+          join(
+            repo,
+            "services/account-gateway/test/load/" +
+              (ownerFailover ? "owner-failover.ts" : "stand.ts"),
+          ),
         ],
         {
           cwd: repo,
@@ -700,7 +715,7 @@ async function main() {
             ...env,
             NODE_USE_SYSTEM_CA: "1",
             AG_LOAD_MANIFEST: manifest,
-            ...(suite === "all" ? {} : { AG_LOAD_SCENARIOS: suite }),
+            ...(suite === "all" || ownerFailover ? {} : { AG_LOAD_SCENARIOS: suite }),
           },
           group: true,
           timeout: bounds.wallMs + 60_000,
@@ -718,8 +733,17 @@ async function main() {
           summary.sourceUnchanged === true &&
           summary.sdkArtifactUnchanged === true &&
           summary.stopped === "retired" &&
+          summary.kind ===
+            (ownerFailover ? "actual-owner-failover-v1" : "actual-fullstack-load-v1") &&
+          (!ownerFailover || summary.duplicateProviderEntries === 0) &&
           JSON.stringify(summary.expectedScenarios) ===
-            JSON.stringify(suite === "all" ? baselineScenarios : [suite]),
+            JSON.stringify(
+              ownerFailover
+                ? ownerFailoverScenarios
+                : suite === "all"
+                  ? baselineScenarios
+                  : [suite],
+            ),
         "operator-qualification-summary",
       );
       success = true;

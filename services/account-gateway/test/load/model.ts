@@ -31,6 +31,15 @@ export const scenarios = [
   "heavy-output",
 ] as const;
 export type Scenario = (typeof scenarios)[number];
+// Separate suite: real owner subprocesses for one consumer, not a load profile.
+export const ownerFailoverSuite = "owner-failover";
+export const ownerFailoverScenarios = [
+  "second-owner-refusal",
+  "same-host-crash-takeover",
+  "foreign-directory-takeover",
+  "clean-retirement",
+] as const;
+export type OwnerFailoverScenario = (typeof ownerFailoverScenarios)[number];
 export type Outcome = "pass" | "fail" | "inconclusive";
 export interface Attempt {
   requestId: string;
