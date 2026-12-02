@@ -158,6 +158,12 @@ end-to-end qualification, not yet measured behaviour.
    or each owner publishing its routes after acquisition.
 3. **Global budget contention.** Whether the global budget row stays one row or
    becomes per-consumer reservations, depending on measured lock waits.
+4. **Native database per owner.** Each owner composes its own native engine.
+   Whether two engines, each owning a different consumer, may share one native
+   (Sub2API) database at the same time is not established; the qualified
+   topology has one engine per native database. Until the native side
+   qualifies it, independent consumers on separate owners need separate native
+   databases, or this becomes a native-side change.
 
 ### Rejected alternative: shard-per-execution
 
