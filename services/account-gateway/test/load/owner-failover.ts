@@ -456,6 +456,24 @@ void test(
         )
       ).rows.map((r) => r.worker);
     }
+    async function liveLeaseDeadline(owner: OwnerRow) {
+      const { rows } = await kernel.query<{ deadline: string }>(
+        `SELECT lease_until::text AS deadline FROM ag_kernel.workers
+         WHERE consumer=$1 AND worker=$2 AND lease_until>clock_timestamp()`,
+        [consumerId, owner.worker],
+      );
+      check(rows.length === 1, "predecessor-lease-still-live");
+      return rows[0].deadline;
+    }
+    async function transferTiming(owner: OwnerRow, leaseUntil: string) {
+      const { rows } = await kernel.query<{ assignedAt: string; beforeExpiry: boolean }>(
+        `SELECT assigned_at::text AS "assignedAt", assigned_at<$3::timestamptz AS "beforeExpiry"
+         FROM public.fixture_owner_transfers WHERE consumer=$1 AND epoch=$2`,
+        [consumerId, owner.epoch, leaseUntil],
+      );
+      check(rows.length === 1, "ownership-transfer-observed");
+      return { leaseUntil, ...rows[0] };
+    }
     async function requestRow(id: string): Promise<RequestRow | undefined> {
       return (
         await kernel.query<RequestRow>(
@@ -623,8 +641,8 @@ void test(
       }
       return { ...run, original };
     }
-    function closeExecution(owner: Owner, execution: Execution) {
-      return createExecutionClient({
+    async function closeExecution(owner: Owner, execution: Execution) {
+      const closed = await createExecutionClient({
         role: "execution",
         origin: owner.config.callbackOrigin,
         token: execution.bearer,
@@ -633,6 +651,8 @@ void test(
         execution.executionRef,
         closeInput.parse({ operationId: next(), reason: "cancelled" }),
       );
+      check(closed.state === "applied", "execution-close-applied");
+      return closed;
     }
     async function runScenario(
       name: OwnerFailoverScenario,
@@ -693,6 +713,19 @@ void test(
       for (const name of migrationFiles) {
         await kernel.query(readFileSync(new URL(name, directory), "utf8"));
       }
+      // Record the assignment on the database clock, in the ownership transaction.
+      // Readiness can lag behind the transfer; later heartbeats can change the lease.
+      await kernel.query(`CREATE TABLE public.fixture_owner_transfers (
+          consumer text, epoch bigint, assigned_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+          PRIMARY KEY (consumer, epoch));
+        CREATE FUNCTION public.record_fixture_owner_transfer() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+          INSERT INTO public.fixture_owner_transfers (consumer, epoch) VALUES (NEW.consumer, NEW.owner_epoch);
+          RETURN NEW;
+        END; $$;
+        CREATE TRIGGER fixture_owner_transfer AFTER UPDATE OF owner_worker ON ag_kernel.consumers
+          FOR EACH ROW WHEN (OLD.owner_worker IS DISTINCT FROM NEW.owner_worker)
+          EXECUTE FUNCTION public.record_fixture_owner_transfer();`);
       baseURL = await upstream.origin();
       save("source-manifest.json", {
         runId: f.runId,
@@ -730,17 +763,6 @@ void test(
         served = await prepare(a, accounts[2]);
       const first = await ownerRow();
       check(first.epoch === 1 && first.originRef === host1.originRef, "first-owner-epoch");
-      // The live lease confirms the configured default the timings rely on.
-      const remaining = Number(
-        (
-          await kernel.query<{ ms: string }>(
-            `SELECT (extract(epoch FROM lease_until-clock_timestamp())*1000)::bigint::text AS ms
-            FROM ag_kernel.workers WHERE consumer=$1 AND worker=$2`,
-            [consumerId, first.worker],
-          )
-        ).rows.map((r) => r.ms)[0],
-      );
-      check(remaining > leaseMs - 5000 && remaining <= leaseMs + 1000, "default-worker-lease");
 
       await runScenario("second-owner-refusal", async (details) => {
         const before = await ownerRow();
@@ -771,7 +793,9 @@ void test(
         await bounded(held.work, 15_000, "held-client-observes-loss");
         const lost = await observe(held.attempt);
         check(lost?.transport_occupied === true, "death-is-not-closure");
-        c = await ready(startOwner(await ownerConfig("c", host1)));
+        const config = await ownerConfig("c", host1),
+          leaseUntil = await liveLeaseDeadline(before);
+        c = await ready(startOwner(config));
         details.takeoverMs = c.readyAt! - killedAt;
         const after = await ownerRow();
         details.epochBefore = before.epoch;
@@ -783,9 +807,9 @@ void test(
             after.incarnation !== before.incarnation,
           "epoch-advanced-once",
         );
-        // Positive retirement receipt from the same authority directory: no wait
-        // for the 30 s lease.
-        check((details.takeoverMs as number) < leaseMs - 5000, "receipt-takeover-before-lease");
+        const transfer = await transferTiming(after, leaseUntil);
+        details.ownershipTransfer = transfer;
+        check(transfer.beforeExpiry, "receipt-takeover-before-lease");
         await complete(c, served, "same-host-crash-takeover");
         const preparedOnC = await prepare(c, accounts[2]);
         await complete(c, preparedOnC, "same-host-crash-takeover");
@@ -831,7 +855,9 @@ void test(
         const killedAt = Date.now();
         details.killedProcesses = await crash(c);
         await bounded(held.work, 15_000, "held-client-observes-loss");
-        d = await ready(startOwner(await ownerConfig("d", host2)));
+        const config = await ownerConfig("d", host2),
+          leaseUntil = await liveLeaseDeadline(before);
+        d = await ready(startOwner(config));
         details.takeoverMs = d.readyAt! - killedAt;
         const after = await ownerRow();
         details.epochBefore = before.epoch;
@@ -843,7 +869,9 @@ void test(
           "epoch-advanced-once",
         );
         // No receipt from another directory: only lease expiry ends the epoch.
-        check((details.takeoverMs as number) >= leaseMs - 10_000, "foreign-takeover-waits-lease");
+        const transfer = await transferTiming(after, leaseUntil);
+        details.ownershipTransfer = transfer;
+        check(!transfer.beforeExpiry, "foreign-takeover-waits-lease");
         await complete(d, served, "foreign-directory-takeover");
         const closed = await closeExecution(d, heldOnC);
         details.closeState = closed.state;
@@ -899,7 +927,14 @@ void test(
         setupFailure ??= "provider-stop";
       });
       await kernel.end().catch(() => {});
-      const duplicates = attempts.filter((a) => entries(upstream.events, a.requestId) > 1).length;
+      const actualIds = upstream.events.filter((e) => e.event === "entry").map((e) => e.requestId),
+        expectedIds = attempts.map((a) => a.requestId),
+        duplicates = new Set(actualIds.filter((id, i) => actualIds.indexOf(id) !== i)).size;
+      // Compare every entry, including IDs the driver never issued.
+      const providerAttemptsMatch =
+        JSON.stringify(actualIds.toSorted()) === JSON.stringify(expectedIds.toSorted()) &&
+        !upstream.failed &&
+        !upstream.events.some((e) => e.event === "violation");
       let ledgerMatches = false;
       try {
         const disk = readFileSync(join(f.artifacts, "provider-ledger.ndjson"), "utf8")
@@ -922,6 +957,7 @@ void test(
       const pass =
         !isNonemptyString(setupFailure) &&
         ledgerMatches &&
+        providerAttemptsMatch &&
         duplicates === 0 &&
         stopped === "retired" &&
         results.length === ownerFailoverScenarios.length &&
@@ -955,8 +991,9 @@ void test(
           stderr: o.stderr,
         })),
         attempts: attempts.length,
-        providerEntries: upstream.events.filter((e) => e.event === "entry").length,
+        providerEntries: actualIds.length,
         duplicateProviderEntries: duplicates,
+        providerAttemptsMatch,
         ledgerMatches,
         stopped,
         setupFailure,
