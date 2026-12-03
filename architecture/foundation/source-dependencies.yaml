@@ -275,7 +275,7 @@ boundaries:
   - id: fullstack-load-test
     dependencyMode: runtime
     roots: [services/account-gateway/test/load]
-    entrypoints: [services/account-gateway/test/load/stand.ts, services/account-gateway/test/load/provider.ts, services/account-gateway/test/load/model.test.ts, services/account-gateway/test/load/artifact-export.test.ts, services/account-gateway/test/load/provision-guards.test.ts, services/account-gateway/test/load/provision.ts, services/account-gateway/test/load/build-native-fixture.ts]
+    entrypoints: [services/account-gateway/test/load/stand.ts, services/account-gateway/test/load/owner-failover.ts, services/account-gateway/test/load/provider.ts, services/account-gateway/test/load/model.test.ts, services/account-gateway/test/load/artifact-export.test.ts, services/account-gateway/test/load/provision-guards.test.ts, services/account-gateway/test/load/provision.ts, services/account-gateway/test/load/build-native-fixture.ts]
     # Reuse the production fixed-field diagnostic sanitizer for failed-run evidence.
     allow: {boundaries: [foreground-service-entry, native-transport-http, contracts, http], packages: [pg, '@agent-teams/account-gateway'], builtins: ['node:test', 'node:assert/strict', 'node:crypto', 'node:fs', 'node:path', 'node:url', 'node:child_process', 'node:readline', 'node:http', 'node:https', 'node:net', 'node:timers/promises', 'node:perf_hooks'], runtimeReferences: []}
 
