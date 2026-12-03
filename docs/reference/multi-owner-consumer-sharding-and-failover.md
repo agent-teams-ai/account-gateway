@@ -14,7 +14,8 @@ This proposal is the design step that
 [#88](https://github.com/agent-teams-ai/account-gateway/issues/88) requires
 before any multi-owner implementation. It is not a qualification claim. The
 deployment stays single-owner until the end-to-end evidence in
-[Qualification plan](#qualification-plan) passes.
+[Qualification plan](#qualification-plan) passes. Merging this document does
+not accept the topology or authorize deployment.
 
 The proposal is shard-per-consumer. Each consumer has exactly one live owner
 process at a time. Several owner processes may run at once, each owning a
@@ -109,6 +110,14 @@ In every case:
 - No budget is released early. A foreign incarnation's transport is closed only
   with that engine's retirement receipt.
 
+Positive engine retirement establishes technical closure, not final provider
+charges or proof that no billable dispatch occurred. A missing usage receipt
+remains accounting uncertainty: it is neither an invented zero nor a confirmed
+spend breach, and timeout alone does not release monetary allowance. Keep
+technical occupancy and Gateway-owned limits separate from the consuming
+product's monetary policy; Orchestrator Consumption Governance owns its budget
+policy. Reconcile each kind of evidence through its existing owner.
+
 ### Recovery classification
 
 The expected outcome per kill point. These are the assertions of the
@@ -185,7 +194,11 @@ Nothing above counts as supported until these pass in CI on the final source:
    other owner, or a replacement, takes over. Verify: zero duplicate provider
    entries in the controlled TLS provider ledger, no false success, no replay,
    correct `effect_unknown` classification, and traffic and account controls
-   still working on the surviving owner.
+   still working on the surviving owner. A missing usage receipt on owner A
+   must not block independent owner B except through a genuinely shared
+   exhausted allowance or another applicable safety constraint; control and
+   reconciliation remain available. Verify technical retirement separately
+   from final usage and monetary reconciliation.
 3. **Self-fencing.** Cut one owner's PostgreSQL connection. Measure the time
    from cut to denied admission and compare it with the lease.
 4. **Load across consumers.** At least 1,024 concurrent connections spread
