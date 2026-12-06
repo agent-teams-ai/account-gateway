@@ -59,16 +59,12 @@ Use [docs/.agents/skills/docs-authoring/SKILL.md](docs/.agents/skills/docs-autho
 
 ## Required persistence stack
 
-Follow the organization [MikroORM-first rule](https://github.com/agent-teams-ai/.github/blob/main/docs/backend-stack.md#orm-first-persistence-and-direct-driver-exceptions)
-and its [stable family and qualification evidence](https://github.com/agent-teams-ai/.github/blob/main/docs/backend-stack-versions.md#mikroorm--selected-stable-orm).
-**All new TypeScript/PostgreSQL application persistence uses MikroORM**, not
-Drizzle, Prisma, TypeORM, a standalone query builder or direct pg CRUD.
-Qualify and pin the newest compatible stable package family. Keep ORM types
-and explicit metadata inside the owning persistence adapter, with an
-operation-scoped EntityManager and Host-owned connections. Existing legacy
-adapters remain for essential maintenance only until their qualified
-replacement; do not expand them or broaden source-policy permissions for new
-features. Direct driver operations require a narrow owner-approved exception
-with evidence and an exit condition. Follow [adoption issue #136](https://github.com/agent-teams-ai/account-gateway/issues/136).
-Preserve migrations, ports, behavior and required tests. No unrelated implementation
-or toolchain upgrades are authorized by this instruction.
+Follow the [central MikroORM rule](https://github.com/agent-teams-ai/.github/blob/main/docs/backend-stack.md#orm-first-persistence-and-direct-driver-exceptions).
+Existing Gateway PostgreSQL repositories are an owner-approved legacy pg
+exception. Preserve their transaction and connection ownership; no migration
+of the existing implementation is required. New ordinary persistence features
+use the newest compatible qualified stable MikroORM family, pinned exactly.
+Do not add a competing implementation for an existing capability or extend
+raw-pg CRUD for new features. Native operations require an explicit exception.
+Keep ORM types in owned adapters and avoid a second transaction owner.
+See [adoption issue #136](https://github.com/agent-teams-ai/account-gateway/issues/136).
