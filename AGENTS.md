@@ -56,3 +56,15 @@ For CI work, follow the mandatory [change selection and project boundaries](http
 rule and its linked implementation guide. Keep adoption evidence in this repository.
 
 Use [docs/.agents/skills/docs-authoring/SKILL.md](docs/.agents/skills/docs-authoring/SKILL.md) for documentation.
+
+## Required persistence stack
+
+Follow the [central MikroORM rule](https://github.com/agent-teams-ai/.github/blob/main/docs/backend-stack.md#orm-first-persistence-and-direct-driver-exceptions).
+Existing Gateway PostgreSQL repositories are an owner-approved legacy pg
+exception. Preserve their transaction and connection ownership; no migration
+of the existing implementation is required. New ordinary persistence features
+use the newest compatible qualified stable MikroORM family, pinned exactly.
+Do not add a competing implementation for an existing capability or extend
+raw-pg CRUD for new features. Native operations require an explicit exception.
+Keep ORM types in owned adapters and avoid a second transaction owner.
+See [adoption issue #136](https://github.com/agent-teams-ai/account-gateway/issues/136).
