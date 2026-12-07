@@ -1,5 +1,7 @@
 # Agent Instructions
 
+For maintained JS/TS external-command execution, follow the [central node-or-bun rule](https://github.com/agent-teams-ai/.github/blob/main/docs/development-tools.md#node-or-bun-process-execution): use the qualified shared mechanism for supported finite commands, develop reusable gaps upstream, and record specialized exceptions. Do not install it without a real use.
+
 Use the [documentation map](docs/README.md) to select the owning contract, integration reference or historical evidence.
 
 - Keep consumer policy independent of framework/vendor DTOs. Compose concrete
