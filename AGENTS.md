@@ -1,5 +1,11 @@
 # Agent Instructions
 
+**Live-update-first:** before applicable module design, implementation or review,
+read the [organization Engineering Quality Standard](https://github.com/agent-teams-ai/.github/blob/main/docs/engineering-quality-standard.md), including the
+[live-update-first rule and maintained executable examples](https://github.com/agent-teams-ai/.github/blob/main/docs/engineering-quality-standard.md#live-update-first-start-here).
+Check current source, contracts and qualification before using an example.
+Preserve this repository's existing ownership and accepted scope.
+
 Use the [documentation map](docs/README.md) to select the owning contract, integration reference or historical evidence.
 
 - Keep consumer policy independent of framework/vendor DTOs. Compose concrete
