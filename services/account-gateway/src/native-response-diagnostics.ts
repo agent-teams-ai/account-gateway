@@ -239,6 +239,118 @@ const shapeFields = [
   "instructions_nonblank",
 ];
 
+// Provider 4xx/5xx facts from native: closed values, field names and short
+// whitelisted provider identifiers only. Every field is re-validated here and
+// the record is rebuilt, so request values or provider bodies never escape.
+const providerRejectionRequired = [
+  "event",
+  "provider",
+  "endpoint_kind",
+  "http_status",
+  "request_fields",
+  "tools_present",
+  "tools_count",
+  "stream",
+  "request_bytes",
+  "reasoning_present",
+  "response_format_present",
+];
+const providerRejectionTokens = [
+  "platform",
+  "upstream_model",
+  "provider_error_type",
+  "provider_error_code",
+  "provider_error_param",
+  "provider_error_upstream_name",
+];
+const providerRejectionBooleans = [
+  "tools_present",
+  "stream",
+  "reasoning_present",
+  "response_format_present",
+];
+const providerRejectionToken = /^[A-Za-z0-9_.:/-]{1,120}$/;
+const providerRejectionMessage = /^[A-Za-z0-9 _.,:;/()'=[\]*-]{1,160}$/;
+const providerRejectionField = /^[a-z_]{1,32}$/;
+const endpointKinds = new Set(["responses", "chat_completions"]);
+
+function providerRejection(value: unknown): string | undefined {
+  if (
+    value === null ||
+    typeof value !== "object" ||
+    (value as Record<string, unknown>).event !== "gateway_native_provider_rejection"
+  ) {
+    return undefined;
+  }
+  const row = object(value, providerRejectionRequired, [
+    "request_ref",
+    "provider_error_message",
+    ...providerRejectionTokens,
+  ]);
+  if (Object.hasOwn(row, "request_ref")) {
+    identifier(row.request_ref);
+  }
+  for (const key of ["provider", ...providerRejectionTokens]) {
+    if (
+      Object.hasOwn(row, key) &&
+      (typeof row[key] !== "string" || !providerRejectionToken.test(row[key]))
+    ) {
+      throw new Error("invalid provider rejection token");
+    }
+  }
+  if (
+    Object.hasOwn(row, "provider_error_message") &&
+    (typeof row.provider_error_message !== "string" ||
+      !providerRejectionMessage.test(row.provider_error_message))
+  ) {
+    throw new Error("invalid provider rejection message");
+  }
+  const status = row.http_status;
+  const fields = row.request_fields;
+  if (
+    typeof row.endpoint_kind !== "string" ||
+    !endpointKinds.has(row.endpoint_kind) ||
+    !Number.isSafeInteger(status) ||
+    (status as number) < 400 ||
+    (status as number) > 599 ||
+    !Array.isArray(fields) ||
+    fields.length > 64 ||
+    !fields.every((field) => typeof field === "string" && providerRejectionField.test(field)) ||
+    new Set(fields).size !== fields.length ||
+    !Number.isSafeInteger(row.tools_count) ||
+    (row.tools_count as number) < 0 ||
+    !Number.isSafeInteger(row.request_bytes) ||
+    (row.request_bytes as number) < 0 ||
+    !providerRejectionBooleans.every((key) => typeof row[key] === "boolean")
+  ) {
+    throw new Error("invalid provider rejection");
+  }
+  const optional = (key: string) => (Object.hasOwn(row, key) ? { [key]: row[key] } : {});
+  return (
+    JSON.stringify({
+      event: "gateway_native_provider_rejection",
+      ...optional("request_ref"),
+      provider: row.provider,
+      ...optional("platform"),
+      ...optional("upstream_model"),
+      endpoint_kind: row.endpoint_kind,
+      http_status: status,
+      ...optional("provider_error_type"),
+      ...optional("provider_error_code"),
+      ...optional("provider_error_param"),
+      ...optional("provider_error_message"),
+      ...optional("provider_error_upstream_name"),
+      request_fields: [...(fields as string[])],
+      tools_present: row.tools_present,
+      tools_count: row.tools_count,
+      stream: row.stream,
+      request_bytes: row.request_bytes,
+      reasoning_present: row.reasoning_present,
+      response_format_present: row.response_format_present,
+    }) + "\n"
+  );
+}
+
 // Private native stderr contract only. Reconstruct accepted fields so provider
 // bodies, arbitrary native logger output and malformed records never escape.
 export function nativeResponseDiagnostics(
@@ -249,8 +361,14 @@ export function nativeResponseDiagnostics(
   const accept = (line: Buffer) => {
     let record: string;
     try {
+      const parsed = strictJSON(line, true);
+      const rejection = providerRejection(parsed);
+      if (rejection !== undefined) {
+        write(rejection);
+        return;
+      }
       const row = object(
-        strictJSON(line, true),
+        parsed,
         ["event"],
         [
           "phase",
