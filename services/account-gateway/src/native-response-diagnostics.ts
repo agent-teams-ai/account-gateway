@@ -255,14 +255,8 @@ const providerRejectionRequired = [
   "reasoning_present",
   "response_format_present",
 ];
-const providerRejectionTokens = [
-  "platform",
-  "upstream_model",
-  "provider_error_type",
-  "provider_error_code",
-  "provider_error_param",
-  "provider_error_upstream_name",
-];
+const providerRejectionTokens = ["platform", "upstream_model", "provider_error_upstream_name"];
+const providerRejectionErrorTokens = ["provider_error_type", "provider_error_code"];
 const providerRejectionBooleans = [
   "tools_present",
   "stream",
@@ -270,8 +264,74 @@ const providerRejectionBooleans = [
   "response_format_present",
 ];
 const providerRejectionToken = /^[A-Za-z0-9_.:/-]{1,120}$/;
-const providerRejectionMessage = /^[A-Za-z0-9 _.,:;/()'=[\]*-]{1,160}$/;
-const providerRejectionField = /^[a-z_]{1,32}$/;
+// Native exports error type/code as lowercase identifiers only.
+const providerRejectionErrorToken = /^[a-z0-9_.:/-]{1,120}$/;
+// Native keeps only fixed lowercase protocol terms and masks every other word
+// as "*": no digits or capitals can appear in an accepted message.
+const providerRejectionMessage = /^[a-z_ .,:;()'=*]{1,160}$/;
+// The exact public top-level request parameter set native may report.
+const providerRejectionFields = new Set([
+  "model",
+  "input",
+  "instructions",
+  "messages",
+  "stream",
+  "stream_options",
+  "tools",
+  "tool_choice",
+  "parallel_tool_calls",
+  "reasoning",
+  "reasoning_effort",
+  "text",
+  "response_format",
+  "include",
+  "store",
+  "previous_response_id",
+  "conversation",
+  "prompt",
+  "prompt_cache_key",
+  "prompt_cache_retention",
+  "service_tier",
+  "max_output_tokens",
+  "max_tokens",
+  "max_completion_tokens",
+  "max_tool_calls",
+  "temperature",
+  "top_p",
+  "top_k",
+  "top_logprobs",
+  "logprobs",
+  "logit_bias",
+  "frequency_penalty",
+  "presence_penalty",
+  "repetition_penalty",
+  "min_p",
+  "seed",
+  "stop",
+  "n",
+  "user",
+  "metadata",
+  "safety_identifier",
+  "truncation",
+  "background",
+  "context_management",
+  "modalities",
+  "audio",
+  "prediction",
+  "web_search_options",
+  "functions",
+  "function_call",
+  "chat_template_kwargs",
+  "thinking",
+  "enable_thinking",
+  "provider",
+  "models",
+  "route",
+  "transforms",
+  "plugins",
+  "usage",
+  "verbosity",
+]);
 const endpointKinds = new Set(["responses", "chat_completions"]);
 
 function providerRejection(value: unknown): string | undefined {
@@ -285,7 +345,9 @@ function providerRejection(value: unknown): string | undefined {
   const row = object(value, providerRejectionRequired, [
     "request_ref",
     "provider_error_message",
+    "provider_error_param",
     ...providerRejectionTokens,
+    ...providerRejectionErrorTokens,
   ]);
   if (Object.hasOwn(row, "request_ref")) {
     identifier(row.request_ref);
@@ -297,6 +359,21 @@ function providerRejection(value: unknown): string | undefined {
     ) {
       throw new Error("invalid provider rejection token");
     }
+  }
+  for (const key of providerRejectionErrorTokens) {
+    if (
+      Object.hasOwn(row, key) &&
+      (typeof row[key] !== "string" || !providerRejectionErrorToken.test(row[key]))
+    ) {
+      throw new Error("invalid provider rejection error token");
+    }
+  }
+  const param = row.provider_error_param;
+  if (
+    Object.hasOwn(row, "provider_error_param") &&
+    (typeof param !== "string" || (param !== "redacted" && !providerRejectionFields.has(param)))
+  ) {
+    throw new Error("invalid provider rejection parameter");
   }
   if (
     Object.hasOwn(row, "provider_error_message") &&
@@ -314,8 +391,11 @@ function providerRejection(value: unknown): string | undefined {
     (status as number) < 400 ||
     (status as number) > 599 ||
     !Array.isArray(fields) ||
-    fields.length > 64 ||
-    !fields.every((field) => typeof field === "string" && providerRejectionField.test(field)) ||
+    fields.length > providerRejectionFields.size + 1 ||
+    !fields.every(
+      (field) =>
+        typeof field === "string" && (field === "other" || providerRejectionFields.has(field)),
+    ) ||
     new Set(fields).size !== fields.length ||
     !Number.isSafeInteger(row.tools_count) ||
     (row.tools_count as number) < 0 ||
@@ -364,73 +444,13 @@ export function nativeResponseDiagnostics(
       const parsed = strictJSON(line, true);
       const rejection = providerRejection(parsed);
       if (rejection !== undefined) {
-        write(rejection);
-        return;
-      }
-      const row = object(
-        parsed,
-        ["event"],
-        [
-          "phase",
-          "http_status",
-          "request_ref",
-          "rate_limit",
-          "reason",
-          ...oauthIntentFields,
-          "provider_error_category",
-          "provider_error_shape",
-          "provider_error_parameter",
-          "read_error_reason",
-          ...transportFields,
-          "upstream_media_category",
-          "upstream_body_shape",
-          "upstream_body_prefix",
-          ...shapeFields,
-          "unsupported_fields_present",
-        ],
-      );
-      if (row.event === "gateway_native_codex_request_shape") {
-        object(row, ["event", ...shapeFields, "unsupported_fields_present"]);
-        const fields = object(row.unsupported_fields_present, unsupportedCodexFields);
-        if (
-          ![
-            ...shapeFields.map((key) => row[key]),
-            ...unsupportedCodexFields.map((key) => fields[key]),
-          ].every((value) => typeof value === "boolean")
-        ) {
-          return;
-        }
-        if (
-          (row.instructions_nonblank === true && row.instructions_string === false) ||
-          (row.instructions_string === true && row.instructions_present === false)
-        ) {
-          return;
-        }
-        if (
-          row.canonical_object === false &&
-          [
-            ...shapeFields.slice(1).map((key) => row[key]),
-            ...unsupportedCodexFields.map((key) => fields[key]),
-          ].some(Boolean)
-        ) {
-          return;
-        }
-        record =
-          JSON.stringify({
-            event: "gateway_native_codex_request_shape",
-            canonical_object: row.canonical_object,
-            instructions_present: row.instructions_present,
-            instructions_string: row.instructions_string,
-            instructions_nonblank: row.instructions_nonblank,
-            unsupported_fields_present: Object.fromEntries(
-              unsupportedCodexFields.map((key) => [key, fields[key]]),
-            ),
-          }) + "\n";
+        record = rejection;
       } else {
-        object(
-          row,
-          ["event", "phase"],
+        const row = object(
+          parsed,
+          ["event"],
           [
+            "phase",
             "http_status",
             "request_ref",
             "rate_limit",
@@ -444,54 +464,46 @@ export function nativeResponseDiagnostics(
             "upstream_media_category",
             "upstream_body_shape",
             "upstream_body_prefix",
+            ...shapeFields,
+            "unsupported_fields_present",
           ],
         );
-        if (row.event === "gateway_native_oauth_connect_failure") {
-          object(row, ["event", "phase"], ["http_status", "reason", ...oauthIntentFields]);
-          if (typeof row.phase !== "string" || !oauthPhases.has(row.phase)) {
-            return;
-          }
-          const status = row.http_status;
-          if (row.phase === "exchange_http_status") {
-            if (
-              !Number.isSafeInteger(status) ||
-              (status as number) < 100 ||
-              (status as number) > 599
-            ) {
-              return;
-            }
-          } else if (Object.hasOwn(row, "http_status")) {
-            return;
-          }
-          const reason = row.reason;
+        if (row.event === "gateway_native_codex_request_shape") {
+          object(row, ["event", ...shapeFields, "unsupported_fields_present"]);
+          const fields = object(row.unsupported_fields_present, unsupportedCodexFields);
           if (
-            Object.hasOwn(row, "reason") &&
-            (row.phase !== "stage_conflict" ||
-              typeof reason !== "string" ||
-              !oauthConflictReasons.has(reason))
+            ![
+              ...shapeFields.map((key) => row[key]),
+              ...unsupportedCodexFields.map((key) => fields[key]),
+            ].every((value) => typeof value === "boolean")
           ) {
             return;
           }
-          let intent: object = {};
-          if (oauthIntentFields.some((key) => Object.hasOwn(row, key))) {
-            identifier(row.consumer);
-            uuid(row.account_ref);
-            uuid(row.generation);
-            identifier(row.operation_ref);
-            intent = {
-              consumer: row.consumer,
-              account_ref: row.account_ref,
-              generation: row.generation,
-              operation_ref: row.operation_ref,
-            };
+          if (
+            (row.instructions_nonblank === true && row.instructions_string === false) ||
+            (row.instructions_string === true && row.instructions_present === false)
+          ) {
+            return;
+          }
+          if (
+            row.canonical_object === false &&
+            [
+              ...shapeFields.slice(1).map((key) => row[key]),
+              ...unsupportedCodexFields.map((key) => fields[key]),
+            ].some(Boolean)
+          ) {
+            return;
           }
           record =
             JSON.stringify({
-              event: "gateway_native_oauth_connect_failure",
-              phase: row.phase,
-              ...(reason === undefined ? {} : { reason }),
-              ...(status === undefined ? {} : { http_status: status }),
-              ...intent,
+              event: "gateway_native_codex_request_shape",
+              canonical_object: row.canonical_object,
+              instructions_present: row.instructions_present,
+              instructions_string: row.instructions_string,
+              instructions_nonblank: row.instructions_nonblank,
+              unsupported_fields_present: Object.fromEntries(
+                unsupportedCodexFields.map((key) => [key, fields[key]]),
+              ),
             }) + "\n";
         } else {
           object(
@@ -501,6 +513,8 @@ export function nativeResponseDiagnostics(
               "http_status",
               "request_ref",
               "rate_limit",
+              "reason",
+              ...oauthIntentFields,
               "provider_error_category",
               "provider_error_shape",
               "provider_error_parameter",
@@ -511,137 +525,205 @@ export function nativeResponseDiagnostics(
               "upstream_body_prefix",
             ],
           );
-          if (
-            row.event !== "gateway_native_response_failure" ||
-            typeof row.phase !== "string" ||
-            !phases.has(row.phase)
-          ) {
-            return;
+          if (row.event === "gateway_native_oauth_connect_failure") {
+            object(row, ["event", "phase"], ["http_status", "reason", ...oauthIntentFields]);
+            if (typeof row.phase !== "string" || !oauthPhases.has(row.phase)) {
+              return;
+            }
+            const status = row.http_status;
+            if (row.phase === "exchange_http_status") {
+              if (
+                !Number.isSafeInteger(status) ||
+                (status as number) < 100 ||
+                (status as number) > 599
+              ) {
+                return;
+              }
+            } else if (Object.hasOwn(row, "http_status")) {
+              return;
+            }
+            const reason = row.reason;
+            if (
+              Object.hasOwn(row, "reason") &&
+              (row.phase !== "stage_conflict" ||
+                typeof reason !== "string" ||
+                !oauthConflictReasons.has(reason))
+            ) {
+              return;
+            }
+            let intent: object = {};
+            if (oauthIntentFields.some((key) => Object.hasOwn(row, key))) {
+              identifier(row.consumer);
+              uuid(row.account_ref);
+              uuid(row.generation);
+              identifier(row.operation_ref);
+              intent = {
+                consumer: row.consumer,
+                account_ref: row.account_ref,
+                generation: row.generation,
+                operation_ref: row.operation_ref,
+              };
+            }
+            record =
+              JSON.stringify({
+                event: "gateway_native_oauth_connect_failure",
+                phase: row.phase,
+                ...(reason === undefined ? {} : { reason }),
+                ...(status === undefined ? {} : { http_status: status }),
+                ...intent,
+              }) + "\n";
+          } else {
+            object(
+              row,
+              ["event", "phase"],
+              [
+                "http_status",
+                "request_ref",
+                "rate_limit",
+                "provider_error_category",
+                "provider_error_shape",
+                "provider_error_parameter",
+                "read_error_reason",
+                ...transportFields,
+                "upstream_media_category",
+                "upstream_body_shape",
+                "upstream_body_prefix",
+              ],
+            );
+            if (
+              row.event !== "gateway_native_response_failure" ||
+              typeof row.phase !== "string" ||
+              !phases.has(row.phase)
+            ) {
+              return;
+            }
+            if (admissionPhases.has(row.phase)) {
+              object(row, ["event", "phase"]);
+            }
+            const requestRef = row.request_ref;
+            if (Object.hasOwn(row, "request_ref")) {
+              identifier(requestRef);
+            }
+            const status = row.http_status;
+            if (
+              Object.hasOwn(row, "http_status") &&
+              (!Number.isSafeInteger(status) ||
+                (status as number) < 100 ||
+                (status as number) > 599)
+            ) {
+              return;
+            }
+            const rateLimit = Object.hasOwn(row, "rate_limit")
+              ? rateLimitEvidence(row.rate_limit)
+              : undefined;
+            if (rateLimit !== undefined && (status !== 429 || row.phase !== "http_status")) {
+              return;
+            }
+            const category = row.provider_error_category;
+            if (
+              Object.hasOwn(row, "provider_error_category") &&
+              (typeof category !== "string" || !providerErrorCategories.has(category))
+            ) {
+              return;
+            }
+            const shape = row.provider_error_shape;
+            if (
+              Object.hasOwn(row, "provider_error_shape") &&
+              (typeof shape !== "string" || !providerErrorShapes.has(shape))
+            ) {
+              return;
+            }
+            const parameter = row.provider_error_parameter;
+            if (
+              Object.hasOwn(row, "provider_error_parameter") &&
+              (typeof parameter !== "string" || !providerErrorParameters.has(parameter))
+            ) {
+              return;
+            }
+            const readReason = row.read_error_reason;
+            if (
+              Object.hasOwn(row, "read_error_reason") &&
+              (row.phase !== "sse_read" ||
+                typeof readReason !== "string" ||
+                !readErrorReasons.has(readReason))
+            ) {
+              return;
+            }
+            const transportReason = row.transport_error_reason;
+            const connection = row.upstream_connection;
+            // Older native binaries emit the phase alone. New transport facts are
+            // one complete closed projection; partial or misplaced facts are dropped.
+            const hasTransportFacts = transportFields.some((key) => Object.hasOwn(row, key));
+            if (
+              hasTransportFacts &&
+              (row.phase !== "transport" ||
+                !transportRequiredFields.every((key) => Object.hasOwn(row, key)) ||
+                typeof transportReason !== "string" ||
+                !transportErrorReasons.has(transportReason) ||
+                typeof connection !== "string" ||
+                !upstreamConnections.has(connection) ||
+                typeof row.upstream_request_written !== "boolean" ||
+                typeof row.upstream_response_started !== "boolean" ||
+                (Object.hasOwn(row, "native_entered") && typeof row.native_entered !== "boolean"))
+            ) {
+              return;
+            }
+            const mediaCategory = row.upstream_media_category;
+            if (
+              Object.hasOwn(row, "upstream_media_category") &&
+              (row.phase !== "invalid_content_type" ||
+                typeof mediaCategory !== "string" ||
+                !upstreamMediaCategories.has(mediaCategory))
+            ) {
+              return;
+            }
+            const bodyShape = row.upstream_body_shape;
+            if (
+              Object.hasOwn(row, "upstream_body_shape") &&
+              (row.phase !== "invalid_content_type" ||
+                mediaCategory !== "missing" ||
+                typeof bodyShape !== "string" ||
+                !upstreamBodyShapes.has(bodyShape))
+            ) {
+              return;
+            }
+            const bodyPrefix = row.upstream_body_prefix;
+            if (
+              Object.hasOwn(row, "upstream_body_prefix") &&
+              (row.phase !== "invalid_content_type" ||
+                mediaCategory !== "missing" ||
+                typeof bodyPrefix !== "string" ||
+                !upstreamBodyPrefixes.has(bodyPrefix))
+            ) {
+              return;
+            }
+            record =
+              JSON.stringify({
+                event: "gateway_native_response_failure",
+                phase: row.phase,
+                ...(requestRef === undefined ? {} : { request_ref: requestRef }),
+                ...(status === undefined ? {} : { http_status: status }),
+                ...(rateLimit === undefined ? {} : { rate_limit: rateLimit }),
+                ...(category === undefined ? {} : { provider_error_category: category }),
+                ...(shape === undefined ? {} : { provider_error_shape: shape }),
+                ...(parameter === undefined ? {} : { provider_error_parameter: parameter }),
+                ...(readReason === undefined ? {} : { read_error_reason: readReason }),
+                ...(hasTransportFacts
+                  ? {
+                      transport_error_reason: transportReason,
+                      upstream_connection: connection,
+                      upstream_request_written: row.upstream_request_written,
+                      upstream_response_started: row.upstream_response_started,
+                      ...(Object.hasOwn(row, "native_entered")
+                        ? { native_entered: row.native_entered }
+                        : {}),
+                    }
+                  : {}),
+                ...(mediaCategory === undefined ? {} : { upstream_media_category: mediaCategory }),
+                ...(bodyShape === undefined ? {} : { upstream_body_shape: bodyShape }),
+                ...(bodyPrefix === undefined ? {} : { upstream_body_prefix: bodyPrefix }),
+              }) + "\n";
           }
-          if (admissionPhases.has(row.phase)) {
-            object(row, ["event", "phase"]);
-          }
-          const requestRef = row.request_ref;
-          if (Object.hasOwn(row, "request_ref")) {
-            identifier(requestRef);
-          }
-          const status = row.http_status;
-          if (
-            Object.hasOwn(row, "http_status") &&
-            (!Number.isSafeInteger(status) || (status as number) < 100 || (status as number) > 599)
-          ) {
-            return;
-          }
-          const rateLimit = Object.hasOwn(row, "rate_limit")
-            ? rateLimitEvidence(row.rate_limit)
-            : undefined;
-          if (rateLimit !== undefined && (status !== 429 || row.phase !== "http_status")) {
-            return;
-          }
-          const category = row.provider_error_category;
-          if (
-            Object.hasOwn(row, "provider_error_category") &&
-            (typeof category !== "string" || !providerErrorCategories.has(category))
-          ) {
-            return;
-          }
-          const shape = row.provider_error_shape;
-          if (
-            Object.hasOwn(row, "provider_error_shape") &&
-            (typeof shape !== "string" || !providerErrorShapes.has(shape))
-          ) {
-            return;
-          }
-          const parameter = row.provider_error_parameter;
-          if (
-            Object.hasOwn(row, "provider_error_parameter") &&
-            (typeof parameter !== "string" || !providerErrorParameters.has(parameter))
-          ) {
-            return;
-          }
-          const readReason = row.read_error_reason;
-          if (
-            Object.hasOwn(row, "read_error_reason") &&
-            (row.phase !== "sse_read" ||
-              typeof readReason !== "string" ||
-              !readErrorReasons.has(readReason))
-          ) {
-            return;
-          }
-          const transportReason = row.transport_error_reason;
-          const connection = row.upstream_connection;
-          // Older native binaries emit the phase alone. New transport facts are
-          // one complete closed projection; partial or misplaced facts are dropped.
-          const hasTransportFacts = transportFields.some((key) => Object.hasOwn(row, key));
-          if (
-            hasTransportFacts &&
-            (row.phase !== "transport" ||
-              !transportRequiredFields.every((key) => Object.hasOwn(row, key)) ||
-              typeof transportReason !== "string" ||
-              !transportErrorReasons.has(transportReason) ||
-              typeof connection !== "string" ||
-              !upstreamConnections.has(connection) ||
-              typeof row.upstream_request_written !== "boolean" ||
-              typeof row.upstream_response_started !== "boolean" ||
-              (Object.hasOwn(row, "native_entered") && typeof row.native_entered !== "boolean"))
-          ) {
-            return;
-          }
-          const mediaCategory = row.upstream_media_category;
-          if (
-            Object.hasOwn(row, "upstream_media_category") &&
-            (row.phase !== "invalid_content_type" ||
-              typeof mediaCategory !== "string" ||
-              !upstreamMediaCategories.has(mediaCategory))
-          ) {
-            return;
-          }
-          const bodyShape = row.upstream_body_shape;
-          if (
-            Object.hasOwn(row, "upstream_body_shape") &&
-            (row.phase !== "invalid_content_type" ||
-              mediaCategory !== "missing" ||
-              typeof bodyShape !== "string" ||
-              !upstreamBodyShapes.has(bodyShape))
-          ) {
-            return;
-          }
-          const bodyPrefix = row.upstream_body_prefix;
-          if (
-            Object.hasOwn(row, "upstream_body_prefix") &&
-            (row.phase !== "invalid_content_type" ||
-              mediaCategory !== "missing" ||
-              typeof bodyPrefix !== "string" ||
-              !upstreamBodyPrefixes.has(bodyPrefix))
-          ) {
-            return;
-          }
-          record =
-            JSON.stringify({
-              event: "gateway_native_response_failure",
-              phase: row.phase,
-              ...(requestRef === undefined ? {} : { request_ref: requestRef }),
-              ...(status === undefined ? {} : { http_status: status }),
-              ...(rateLimit === undefined ? {} : { rate_limit: rateLimit }),
-              ...(category === undefined ? {} : { provider_error_category: category }),
-              ...(shape === undefined ? {} : { provider_error_shape: shape }),
-              ...(parameter === undefined ? {} : { provider_error_parameter: parameter }),
-              ...(readReason === undefined ? {} : { read_error_reason: readReason }),
-              ...(hasTransportFacts
-                ? {
-                    transport_error_reason: transportReason,
-                    upstream_connection: connection,
-                    upstream_request_written: row.upstream_request_written,
-                    upstream_response_started: row.upstream_response_started,
-                    ...(Object.hasOwn(row, "native_entered")
-                      ? { native_entered: row.native_entered }
-                      : {}),
-                  }
-                : {}),
-              ...(mediaCategory === undefined ? {} : { upstream_media_category: mediaCategory }),
-              ...(bodyShape === undefined ? {} : { upstream_body_shape: bodyShape }),
-              ...(bodyPrefix === undefined ? {} : { upstream_body_prefix: bodyPrefix }),
-            }) + "\n";
         }
       }
       // A failed diagnostic sink must not interrupt native execution or framing.
