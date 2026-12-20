@@ -945,3 +945,86 @@ void test("a throwing native diagnostic sink drops only that record and resumes 
   assert.equal(attempts, 3);
   assert.deepEqual(records, [categorized + "\n", valid + "\n"]);
 });
+
+// Provider 4xx/5xx facts reach the operator sink only as a rebuilt closed
+// record; request values, provider bodies and unknown fields never escape.
+void test("native provider rejection keeps whitelisted facts and drops private or malformed records", () => {
+  const rejection = {
+    event: "gateway_native_provider_rejection",
+    request_ref: "_request:diag.1",
+    provider: "openrouter-openai-responses-apikey-v1",
+    platform: "openai",
+    upstream_model: "meta-llama/llama-3.3-70b-instruct:free",
+    endpoint_kind: "responses",
+    http_status: 400,
+    provider_error_type: "invalid_request_error",
+    provider_error_code: "400",
+    provider_error_param: "tools",
+    provider_error_message: "unsupported parameter: 'tools'. * model *",
+    provider_error_upstream_name: "DeepInfra",
+    request_fields: ["input", "model", "other", "stream", "tools"],
+    tools_present: true,
+    tools_count: 2,
+    stream: true,
+    request_bytes: 812,
+    reasoning_present: false,
+    response_format_present: true,
+  };
+  const record = JSON.stringify(rejection);
+  const f = sink();
+  const bytes = Buffer.from(record + "\n");
+  for (const byte of bytes) {
+    f.feed(Buffer.from([byte]));
+  }
+  for (const unsafe of [
+    { ...rejection, input: "PRIVATE_PROMPT" },
+    { ...rejection, provider_error_message: 'Prompt was "PRIVATE_PROMPT"' },
+    { ...rejection, provider_error_code: "PRIVATE PROMPT" },
+    { ...rejection, request_fields: ["input", "Private Field"] },
+    { ...rejection, request_fields: ["input", "input"] },
+    { ...rejection, request_fields: ["input", "patient_ssn"] },
+    { ...rejection, provider_error_message: "invalid parameter metadata.ssn 4711" },
+    { ...rejection, provider_error_message: "Invalid model" },
+    { ...rejection, provider_error_param: "metadata.patient_ssn" },
+    { ...rejection, provider_error_type: "Private_Type" },
+    { ...rejection, http_status: 200 },
+    { ...rejection, endpoint_kind: "messages" },
+    { ...rejection, tools_count: -1 },
+    { ...rejection, stream: "true" },
+    { ...rejection, request_ref: "PRIVATE/path" },
+    Object.fromEntries(Object.entries(rejection).filter(([key]) => key !== "provider")),
+  ]) {
+    f.feed(Buffer.from(JSON.stringify(unsafe) + "\n"));
+  }
+  f.feed(Buffer.from(valid + "\n"));
+  assert.deepEqual(f.records, [record + "\n", valid + "\n"]);
+  assert.ok(!f.records.join("").includes("PRIVATE"));
+});
+
+void test("a throwing sink drops only the provider rejection record and resumes", () => {
+  const records: string[] = [];
+  let calls = 0;
+  const feed = nativeResponseDiagnostics((record) => {
+    calls++;
+    if (calls === 1) {
+      throw new Error("sink failure");
+    }
+    records.push(record);
+  });
+  const rejection = JSON.stringify({
+    event: "gateway_native_provider_rejection",
+    provider: "nvidia-build-chat-apikey-v1",
+    endpoint_kind: "chat_completions",
+    http_status: 429,
+    request_fields: ["messages", "model"],
+    tools_present: false,
+    tools_count: 0,
+    stream: false,
+    request_bytes: 10,
+    reasoning_present: false,
+    response_format_present: false,
+  });
+  feed(Buffer.from(rejection + "\n" + valid + "\n" + rejection + "\n"));
+  assert.equal(calls, 3);
+  assert.deepEqual(records, [valid + "\n", rejection + "\n"]);
+});
