@@ -22,20 +22,21 @@ describe only executions produced by this implementation; historical reports
 are not imported as passing evidence.
 
 The workflow [Production full-stack E2E and bounded load](../../.github/workflows/fullstack-load.yaml)
-runs all eight scenarios on every pull request for both Node runtimes. Its `workflow_dispatch`
-input selects smoke or all eight scenarios. Missing prerequisites, missing
+uses the existing affected-input selection on pull requests. Its full matrix runs
+`all` on Node 26 and Node 24, plus six focused Node 26 profiles. Its
+`workflow_dispatch` input selects smoke or that full matrix. Missing prerequisites, missing
 scenarios, an inconclusive backpressure experiment, a nonzero test exit, or an
 unreconciled effect fail the job. The operator never converts these into skips.
 
-### Qualified inputs
+### Current reproducible inputs
 
 | Input | Pin or condition |
 | --- | --- |
 | Default Node | 26.11.1 |
 | Compatibility Node | 24.21.0 |
 | Package manager | pnpm 11.28.2, frozen lockfile and strict engines |
-| Go | 1.27.4; `CGO_ENABLED=0`, Linux amd64, `-mod=readonly -trimpath` |
-| Native source | `agent-teams-ai/sub2api-standalone@2d5f681a627aa1410d08a6d2e568c86f47fca449` |
+| Go | 1.27.5; `CGO_ENABLED=0`, Linux amd64, `-mod=readonly -trimpath` |
+| Native source | `agent-teams-ai/sub2api-standalone` at the single [accepted revision](native-account-qualification.md#одна-принятая-ревизия-standalone-для-gateway); verify with `pnpm check:native-revision` |
 | Native target | `backend/cmd/account-gateway` |
 | PostgreSQL | 17.10; native production migrations and all gateway migrations |
 | CI PostgreSQL image | `postgres:17.10@sha256:7958605b474b3d264a969cb3a123d6aa00ad1e1fe9da8a69984dabb704d93317` |
@@ -287,9 +288,9 @@ node /absolute/account-gateway/services/account-gateway/test/load/provision.ts \
 ```
 
 The checked-in workflow contains the complete mount, toolchain and invocation
-recipe. Select **Run workflow → suite: all** for the full matrix on both Node
-versions. Pull requests run `suite: all` automatically; `suite: smoke` remains an
-explicit manual option. Only `--trust-mode container` is supported. The container
+recipe. Select **Run workflow → suite: all** for the complete eight-profile
+matrix. Affected pull requests select that matrix automatically; `suite: smoke`
+remains an explicit manual option. Only `--trust-mode container` is supported. The container
 marker check runs before provisioning, and the operator independently rejects
 networking beyond loopback. Do not run the operator directly on an ordinary host;
 repository code is loaded before its runtime misuse guards can execute.
