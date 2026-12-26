@@ -66,12 +66,61 @@
       "status": "verified-download-only",
       "sha256": "0ef9b443000681bffc062ec126d53f97933ea9b086ea73dcba0480d87e639b39",
       "result": "SHA256 matches official SHASUMS256.txt; extraction hit ENOSPC, so no exact-26.11.1 execution evidence."
+    },
+    {
+      "command": "TMPDIR=/private/tmp pnpm test",
+      "runtime": "Node 26.11.1",
+      "status": "passed",
+      "tests": 151,
+      "logSha256": "4d35d01ee89709c72f638f1887b2f4ccb90bb4694f2f0ebe4289b877e3990646",
+      "note": "Clean full run on canonical physical macOS temp paths. Retains earlier failure evidence rather than changing selector guards."
+    },
+    {
+      "command": "bash scripts/qualify-consumers.sh exact SDK archive, fresh external destinations",
+      "runtimes": [
+        "Node 26.11.1",
+        "Node 24.21.0"
+      ],
+      "status": "passed",
+      "archiveSha256": "3223bc278875a0b43c64d4ee7d22eaaff440a1e4534040208405203539023b5d",
+      "resolutions": [
+        "NodeNext",
+        "Bundler"
+      ],
+      "result": "Both independent installed consumers pass whole-checker runtime and strict declarations, public Stack doctor/typecheck/lint with rejecting mutants; 26 facade tests and the two-namespace isolation fixture pass on each runtime.",
+      "receipts": [
+        "architecture/evidence/get-modular-installed/node24-Bundler.json",
+        "architecture/evidence/get-modular-installed/node24-NodeNext.json",
+        "architecture/evidence/get-modular-installed/node26-Bundler.json",
+        "architecture/evidence/get-modular-installed/node26-NodeNext.json"
+      ],
+      "logSha256": {
+        "consumers-node26.log": "080991f0baded7e6bdcda8718b3d83d43c9b0f14d2f20df146bf72d4e98bfd8c",
+        "consumers-node24.log": "2dca2c60dd384edc8fd21dc42fdd6e6bd650143967f41d4dab67c9404795e2cc"
+      }
+    },
+    {
+      "command": "pnpm test:consumer-pin && pnpm check:topology && pnpm docs:check",
+      "runtime": "Node 24.21.0",
+      "status": "passed",
+      "note": "Current reviewed pin/delta guard and rejecting fixtures pass after completing both installed-consumer lanes."
     }
   ],
   "selfReview": "Checked complete production diff for one compilation authority, unchanged high-level signatures, per-run borrowed credentials, exact descriptor tokens, safe error translation, and absence of GM changes in business/HTTP policy. Separate parent review and required CI still needed.",
   "remaining": [
-    "Complete exact Node 26.11.1/24.21.0 required lanes and both installed archive consumers when space/CI is available.",
+    "Complete applicable PR CI against the final pushed head; merge decision remains with the parent orchestrator.",
     "CMS remains pending for complete inventories, current layout mapping and conformance-kit/layout enforcement, as enumerated in consumer-module-adoption.json."
   ],
-  "cleanup": "Removed only this task's completed disposable /tmp/gateway-gm-ready-20261226-consumers and partial gateway-runtime/node-v26.11.1 extraction after ENOSPC; retained SDK and official runtime archives/checksums outside the checkout."
+  "cleanup": "Removed only this task's completed disposable /tmp/gateway-gm-ready-20261226-consumers and partial gateway-runtime/node-v26.11.1 extraction after ENOSPC; retained SDK and official runtime archives/checksums outside the checkout. After successful continuation, copied four installed-consumer receipts into this evidence directory and removed both completed disposable consumer trees; logs remain in task-owned sibling gateway-checks.",
+  "qualifiedSource": "735aa7cd13acc6f1858f74849fe58c1b0dc4c27a",
+  "independentReview": {
+    "source": "735aa7cd13acc6f1858f74849fe58c1b0dc4c27a",
+    "reviewer": "/root/adoption",
+    "result": "No defects reported by parent orchestrator; subsequent changes are evidence only."
+  },
+  "freezeAudit": {
+    "local": "No executable references to the frozen repository in Gateway .github, scripts, tests, manifests or architecture policy; retained historical CMS prose is non-executable.",
+    "transitiveCI": "Pinned Review Router b832f80a6fe05eeabbd83d549da850273e6a6878 may fetch/build 777genius/ar c7543bc716411a5f899a790a735d09ed2530f779. GitHub identity is 777genius/ar without redirect; manifest identifies separate @vioxen/subscription-runtime 0.1.0-main.28 and no dependency on the frozen repository. Reviewed build route uses only that repository own source/dist/workspace package; its live-agent-runtime E2E scripts are not invoked.",
+    "localCommands": "Only this checkout and disposable SDK archive consumers/loopback TEST servers. No hosted-worker orchestration or frozen-project reads, requests or checkout."
+  }
 }

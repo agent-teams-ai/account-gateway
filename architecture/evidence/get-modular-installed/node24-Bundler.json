@@ -1,0 +1,117 @@
+{
+  "status": "PASS",
+  "registryQualification": false,
+  "runtime": "v24.21.0",
+  "resolution": "Bundler",
+  "sourceSha256": "f8175e8808072021a185eadd0e63298f44529ba96da8073f6df0954b873b213d",
+  "copySha256": "f8175e8808072021a185eadd0e63298f44529ba96da8073f6df0954b873b213d",
+  "generatedSha256": "d06234722889ab9aef42f331c76e0063ec9f03ec8200cbd2a7730c9f2927a626",
+  "archiveSha256": "3223bc278875a0b43c64d4ee7d22eaaff440a1e4534040208405203539023b5d",
+  "archiveSRI": "sha512-XVMoCj0H7jZ3COUFgYZCApXcQb1nXwShsTxcayrGgHTl19zbQUELXv20inh4ybkf/oAc/BrehRV7d777XyLR0w==",
+  "sdkVersion": "0.1.0",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "browser": null,
+      "node": "./dist/index.js"
+    },
+    "./contracts": {
+      "types": "./dist/contracts/index.d.ts",
+      "default": "./dist/contracts/index.js"
+    },
+    "./http": {
+      "types": "./dist/http/index.d.ts",
+      "browser": null,
+      "node": "./dist/http/index.js"
+    },
+    "./get-modular": {
+      "types": "./dist/get-modular/index.d.ts",
+      "browser": null,
+      "node": "./dist/get-modular/index.js"
+    },
+    "./llm": {
+      "types": "./dist/llm/index.d.ts",
+      "browser": null,
+      "node": "./dist/llm/index.js"
+    }
+  },
+  "declarations": {
+    "contracts/index.d.ts": "bb001e3e93b56c7ed6582b99cb6691df0e98098148b08f5a368629c7088b43db",
+    "features/facade-client/contracts/account-info.d.ts": "c6d4b4fb02172b640b9281b049861c52dffeca1e176e56add7a18b8c405caa9e",
+    "features/facade-client/contracts/connections-v3.d.ts": "704704bbea533d1d193918a903be39a3bb02182e6a12f2cfb457f58ed242fe55",
+    "features/facade-client/contracts/core.d.ts": "dc4eec1114457205024459a8d5bcd8d862922f489c99699931150c3717a2197c",
+    "features/facade-client/contracts/index.d.ts": "219675efbe54dbef576582fc93ccccd918f1baf7e105537fcff36e7c735b6130",
+    "features/facade-client/contracts/lifecycle-v3.d.ts": "fd8da5e46accd1795fb7cbe14d358fc0248bb3fcd482fb7ae5eebe34eef3691a",
+    "features/facade-client/contracts/limits-window.d.ts": "c321269f5210f0cbc7cd8b56de776424c109549c0b34ac515b9ded0f0949b240",
+    "features/facade-client/contracts/native-observations.d.ts": "61168c6f3496f707ed33a30bd75c7c9c2dabc0ec9204be99a027e5063d855378",
+    "features/facade-client/contracts/primitives.d.ts": "1876102f0bbac45bdb5982e8df7da28921bf26271acff59c18092594219d9004",
+    "features/facade-client/http/clients.d.ts": "74e7036cc4331056e71d79dbb3346f971343eedf188cc8d97e158b499dff9b27",
+    "features/facade-client/http/connection-ingress.d.ts": "d714f01cfade74320f5ceaa530b94c77b49fdc612269361afd750036b261f601",
+    "features/facade-client/http/connections.d.ts": "091b027f9b2e8cefe5837253e6b6642d6ef879fddccf69de807764f7b30d82ce",
+    "features/facade-client/http/index.d.ts": "63660a70d3503fbf73342f6a6d409131c52ea2591cb2462c17e5b69790f1fcc7",
+    "features/facade-client/http/ingress.d.ts": "9e4a3fd211ad182d367707e9c53d8e887b1f9eda8e6240a302a25cdf854a8e47",
+    "features/facade-client/http/lifecycle-v3.d.ts": "23d763326d3ca8006ea2fea94da67a589d4bcbc11605ce60d581faff237f34a0",
+    "features/facade-client/http/transport.d.ts": "5d46e61201e3a7d2989dc037195e5fbdad0f035609cd77671c57b190f99ce865",
+    "features/llm/adapters/index.d.ts": "cfcf31a61f9ce67e1d3426d309814ec2e25738f5d3921251d0cc0acca5d8ba10",
+    "features/llm/adapters/responses-request.d.ts": "0e5a7fefe32b3ea346d050f90a7624590638680e5fdba7d575697195983a234d",
+    "features/llm/adapters/responses-stream.d.ts": "34bbb219c4a4d3c34de8e52f3ae27559c787a01e14db38852319d0f790f81b7d",
+    "features/llm/adapters/strict-json-schema.d.ts": "e2ab4411d32c0fce94debb3f66eedb35dbc54eea383d46d7341d1039b94d4ccc",
+    "features/llm/application/generate.d.ts": "f414a44842c1f32648e270662895d85c95c74681707db9c52cf5414be2e2f892",
+    "features/llm/application/index.d.ts": "a536164098be7cf8ea6d370b8b58f33e57b639373e16b6f8bfa4918335428465",
+    "features/llm/application/ports.d.ts": "a5de74b3befa6563a19fe636288fc68cb16b24e3be1c9437cbc12788fd3818dc",
+    "features/llm/domain/failure.d.ts": "9775c78fa47d856b1adab9c8b8b1d1e2a590fbc527e62f6a3ab1c004bc35e0a8",
+    "features/llm/domain/generation.d.ts": "9843667ec03abccdc815dc1b48574c7c083dce42432bea7de00360555005484e",
+    "features/llm/domain/index.d.ts": "8bcd55a7ce3d217e0ce42491e4a0d18356876b2e69b47d07a5cc6ec5763d9e5d",
+    "features/llm/domain/outcome.d.ts": "a8e8a7cc2a273c87eb0eae737b9fa815bf31c3f61a476f37d234dd6a7983af10",
+    "features/llm/domain/task.d.ts": "b30c19b86c9120a5105c422b724c613678532546c765e1de6e79f035722fe41f",
+    "get-modular/index.d.ts": "1f0629595467ba72eac76e646bd71c5b9ecc9f3d6939207052c4e345f0b1d592",
+    "http/index.d.ts": "d634c17a016edd0b7bb40bcc9fc27257ca01fc5934b2adfa9ec76e823d27a6c5",
+    "index.d.ts": "9586cd2be5c6a0548f81b360f90afc38d0d6c389cc4be55414bc50baad412157",
+    "llm/index.d.ts": "fcf6e7a8cd9c1a5276f2058ff9270bc9ec3a5f653396b7a09638c691e3e3d9c9"
+  },
+  "lockSha256": "4486802deda493f0bbf630ae148fc344d9c3a30a7d4d3077c3a373d2a482355d",
+  "observations": [
+    {
+      "phase": "doctor",
+      "command": "doctor",
+      "code": "0",
+      "reportSha256": "553a86540f38ef7781547975db0c2311597d9ad30003cae8fcc1d6b94dd36737",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "phase": "whole-before-runtime",
+      "command": "typecheck",
+      "code": "0",
+      "reportSha256": "01344324825d6a8b19a65a3703775c4c17c95334f67f5262bf3706a20bd12604",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "phase": "whole-and-closure",
+      "command": "typecheck",
+      "code": "0",
+      "reportSha256": "796bbaa268bc9bb78165510bbee2a88100dcaf5f36a6a696f0689a774f59b332",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "phase": "whole-and-closure-lint",
+      "command": "lint",
+      "code": "0",
+      "reportSha256": "7f3edb74c455b284f3b6213c6367f879619b7d470f89ff154da33d3c06912ff6",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "phase": "compiler-negative",
+      "command": "typecheck",
+      "code": "1",
+      "reportSha256": "20c5983c29cd9e0ea85eb7d9ce71fc5396b6f0af50aaa6ffa781468579585c18",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "phase": "lint-negative",
+      "command": "lint",
+      "code": "1",
+      "reportSha256": "2e4a2cbc46d4bb2a04d9c527119655a02e6cc69aca4585d906915ca1a936f339",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ]
+}
