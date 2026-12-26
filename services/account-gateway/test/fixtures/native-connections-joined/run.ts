@@ -395,7 +395,7 @@ async function main() {
         rrCommit: options.rrCommit,
         sdkSHA256: options.sdkSHA256,
         binarySHA256: sha256(await readFile(binary)),
-        goVersion: "go1.27.4",
+        goVersion: "go1.27.5",
         nodeVersion: process.versions.node,
         timeBudget,
       },
