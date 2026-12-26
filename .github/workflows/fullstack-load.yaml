@@ -30,7 +30,7 @@ jobs:
     env:
       NPM_CONFIG_ENGINE_STRICT: "true"
       LOAD_SUITE: ${{ matrix.suite }}
-      NATIVE_COMMIT: 2d5f681a627aa1410d08a6d2e568c86f47fca449
+      NATIVE_COMMIT: 6d90ce17a13354762839fefa5335602727bc65e4
       PG_IMAGE: postgres:17.10@sha256:7958605b474b3d264a969cb3a123d6aa00ad1e1fe9da8a69984dabb704d93317
       GATEWAY_LOAD_IMAGE: account-gateway-fullstack:qualified
     steps:
@@ -137,6 +137,7 @@ jobs:
         run: |
           git clone --no-checkout https://github.com/agent-teams-ai/sub2api-standalone.git "$GATEWAY_LOAD_ROOT/native-source"
           git -C "$GATEWAY_LOAD_ROOT/native-source" checkout --detach "$NATIVE_COMMIT"
+          test "$(git -C "$GATEWAY_LOAD_ROOT/native-source" rev-parse HEAD)" = "$NATIVE_COMMIT"
           node services/account-gateway/test/load/build-native-fixture.ts --native-source "$GATEWAY_LOAD_ROOT/native-source" --output "$GATEWAY_LOAD_ROOT/native-build"
       - name: Run real E2E in a disposable container with no external network
         run: |

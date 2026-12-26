@@ -82,6 +82,7 @@ export async function checkToolchainConfiguration(root: string): Promise<void> {
       "tests/request-retry-proof-sdk.test.ts",
       "tests/get-modular-types.ts",
       "tests/get-modular.test.ts",
+      "scripts/native-revision.ts",
     ],
     "test-scope",
   );

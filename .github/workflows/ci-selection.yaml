@@ -47,6 +47,8 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: "26.11.1"
+      - name: Verify one exact native revision across all qualification lanes
+        run: node scripts/native-revision.ts --check
       - name: Classify the complete event diff using base-owned rules
         id: select
         run: |
