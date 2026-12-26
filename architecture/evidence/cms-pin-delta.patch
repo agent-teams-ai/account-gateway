@@ -1,30 +1,15 @@
---- architecture/evidence/common-assembly.md	2026-12-26 16:19:12
-+++ ../cms.md	2026-12-26 16:10:55
-@@ -17,6 +17,7 @@
-   - ADR-0036
-   - ADR-0037
-   - ADR-0041
+--- common-assembly.md@8305ea6409757da8e60dca074dce163d95c85e88
++++ common-assembly.md@053f0577e363ffce7dfd0375d5aefe8824ab6ec5
+@@ -19,0 +20 @@
 +  - ADR-0043
-   - ARCH-CURRENT-CONTRACT
-   - ARCH-MVP-IMPLEMENTATION-ROADMAP
- ---
-@@ -60,8 +61,10 @@
- 
- The [current contract](current-contract.md) and this Assembly contract own graph
- compilation, exact bindings, preparation and construction handoff. Host owns
+@@ -63,2 +64,4 @@
 -permissions, readiness, lifecycle decisions and cleanup authority; modules
 -register their own cleanup through the optional resources package. The local accepted adoption
 +permissions, readiness, lifecycle decisions and cleanup authority. Promise modules
 +can register cleanup through the optional resources package; an explicitly native
 +Effect scope uses its own acquisition/finalization under
 +[native ownership](#optional-native-effect-construction). The local accepted adoption
- ADR and consumer profile own concrete roots, composition owners, package pins,
- legacy boundaries, exceptions and actual verification commands. None may weaken
- organization rules or infer repository-wide conformance from one adopted slice.
-@@ -111,16 +114,19 @@
- exception needs an accepted rationale and a rejecting test; it cannot authorize
- a false type claim.
- 
+@@ -114,5 +117,7 @@
 -Construction may be async without making domain APIs async. Preserve Host-owned
 -cleanup, the created journal and untransferred returned-product handoff. Do not
 -introduce a generic lifecycle manager for passive construction. Module-registered
@@ -37,31 +22,16 @@
 +Explicit native Effect construction instead keeps its native Scope/error
 +contract; see [native construction](#optional-native-effect-construction).
 +Do not introduce a generic lifecycle manager for passive construction.
- 
- ### Optional dynamic Host lifecycle candidate
- 
- [ADR-0029](../decisions/0029-admit-an-optional-lifecycle-kernel-candidate.md)
+@@ -123 +128,2 @@
 -admits `@get-modular/lifecycle-kernel` only as a candidate shared policy package.
 +defines the optional shared policy kernel. [ADR-0045](../decisions/0045-admit-public-lifecycle-kernel-releases.md)
 +admits its qualified public release while keeping G1 and product adoption separate.
- The Host still owns trusted artifact admission, literal imports, grants,
- product generation IDs, readiness, routing, async work, resource handles,
- cleanup and recovery. Core/Assembly do not import the kernel. This does not
-@@ -140,8 +146,8 @@
- Record source SHA, exact package/archive hashes, this standard's full-document
- SHA-256 and retained copy, TEST/production classification and real rejecting
- commands in the consumer profile. A synthetic TEST Host can demonstrate these
+@@ -143,2 +149,2 @@
 -races but cannot establish production adoption or G1 public qualification.
 -Until those gates and a product's local adoption decision pass, classify the
 +races but cannot establish production adoption or G1 qualification.
 +Until G1 qualification and the product's local adoption decision pass, classify the
- dynamic boundary as pending. Retained consumers that initiate **new** calls
- after owner retirement are outside the first kernel contract; supporting them
- requires a successor decision, separate evidence and product policy rather
-@@ -195,8 +201,12 @@
-    created. Never pass `Resources` of an ancestor or any `ScopeControl` down.
- 5. Subscribe in your own scope, through an API that takes your `resources` and binds to `resources.signal`, such
-    as `watch` and `load` of `@get-modular/observation`. Work shorter than the module subscribes in a `child()`
+@@ -198,2 +204,6 @@
 -   scope that it closes when the work ends. A provider API that still returns a disposer is wrapped as
 -   `{ [Symbol.dispose]: unsubscribe }` and registered with `resources.use`.
 +   scope that it closes when the work ends. An already-held provider disposer can be wrapped as
@@ -70,42 +40,17 @@
 +   Check its signal before acquisition and before each synchronous listener effect; cleanup owns unsubscribe.
 +   The provider must roll back acquisition that throws before returning its disposer. The
 +   [external subscription recipe](../guides/module-authoring.md#9-resources) applies these existing custody rules.
- 6. Running work is not a resource. Register dependencies, then the drain set, then the subscription, so release
-    runs unsubscribe, drain, close; or make each operation a `child()`. A subscription bound to the scope's signal
-    detaches before any cleanup, whatever its registration order; the order applies to subscriptions released by a
-@@ -1092,7 +1102,7 @@
- and the [packed consumer](../../tests/assembly/packed-consumer.mjs)
- cover the public carrier. The [resource scope tests](../../tests/resources/assembly-scope.test.mjs),
- [input tests](../../tests/assembly/inputs.test.mjs), [builder tests](../../tests/assembly/builder.test.mjs),
+@@ -1095 +1105 @@
 -the [example compile test](../../tests/assembly/consumer-standard-examples.test.mjs)
 +the [example compile test](../../tests/assembly/consumer-standard-examples.test.ts)
- for the examples of this document and of the [module authoring guide](../guides/module-authoring.md) and the [packed conformance consumer](../../packages/conformance/tests/packed-root.test.mjs)
- extend them, with the [profile completion tests](../../tests/assembly/profile-completion.test.mjs). These belong to the existing `bun run assembly:test`, `bun run resources:check`
- and `bun run conformance:check` commands, invoked by both fast and full gates, after
-@@ -1124,7 +1134,7 @@
- `implement<C>()(declaration, asyncFactory, adapter?)` returns an
- identity-authenticated module entry, a frozen null-prototype
- `{ declaration, factory }`, and `input<C>()(declaration)` an input entry
+@@ -1127 +1137 @@
 -`{ declaration }`. A private WeakSet authenticates each kind; copying descriptors,
 +`{ declaration }`. Private identity tables authenticate each kind; copying descriptors,
- symbols, prototype or fields cannot forge one. This is identity checking, not code
- authorization. The optional `adapter` turns a factory written for another context
- into one for `FactoryContext`: Assembly calls `adapter(implementationId, factory)`
-@@ -1151,7 +1161,8 @@
- `assembly.prepare.core-rejected`). Any other slot without a row (`optional`,
- `many`, or `required` with zero or several candidates) fails with
- `assembly.prepare.unresolved-binding` before any factory runs; `error.cause` lists
+@@ -1154 +1164,2 @@
 -every such slot with its candidates and the `groupPath` of its consumer. An
 +every such slot with its candidates and the `groupPath` of its consumer within
 +the diagnostic allocation ceiling below. An
- `optional` slot always needs a row: `[]` or one provider. Completion does not
- depend on the order or the nesting of `modules`, `roots` or `inputs`. A `"prepared"` result also carries the compiled
- `composition`. Give exactly one of `composition` and `profileId`.
-@@ -1208,7 +1219,21 @@
- entries. Validate alias own-key counts too. These are structural allocation
- ceilings, not another graph engine. No private Core imports. Changes to supported
- Core require rechecking this table against its successful-plan envelope.
-+
+@@ -1211,0 +1223,14 @@
 +Profile completion also bounds the aggregate number of provider references in
 +distinct candidate snapshots to 262144, including self-excluding snapshots.
 +Repeated slot references to one snapshot do not consume this budget again.
@@ -113,20 +58,15 @@
 +before Core or factories, without a partial unresolved-binding list. Explicit
 +rows remain governed by the existing carrier limits and do not materialize
 +self-excluding diagnostic lists for those slots.
- 
++
 +The selected-entry ceiling includes module entries and borrowed input entries
 +together. Check it before collecting their metadata or completing a profile.
 +The module-tree budget separately counts module entries and group nodes; inputs
 +do not consume that tree budget. A group may therefore organize a valid mixed
 +inventory at the selected-entry limit without making its inputs extra group nodes.
 +
- With `profileId`, complete the profile from the captured entries and the captured
- `bindings`, counting rows and provider occurrences against the same ceilings first,
- and compile it once through public `compileComposition`; the returned plan is the
-@@ -1229,6 +1254,45 @@
- and a fixed wall-clock bound are outside the contract. No raw-byte input ceiling
- is misrepresented as an enriched plan ceiling.
- 
+@@ -1230,0 +1256,39 @@
++
 +## Optional native Effect construction
 +
 +[ADR-0043](../decisions/0043-plan-optional-native-effect-composition.md) admits an
@@ -165,7 +105,3 @@
 +Follow the single [Effect integration practices](../../packages/effect/docs/practices.md)
 +guide. The installed archive qualification exercises a real-resource test Host;
 +product-specific adoption and shutdown guarantees require a named actual consumer.
-+
- ## Execution and Promise carrier
- 
- `prepared.run({ signal, scope, inputs })` is async and sequential in

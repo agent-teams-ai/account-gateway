@@ -16,7 +16,7 @@
   },
   "retrieval": "Compared retained 8305ea complete bytes with exact upstream 053f057 source supplied by the workspace qualification owner; complete SHA-256 and Git blob verified locally, and the exact-commit GitHub contents API independently returned the same Git blob.",
   "fullDocumentDiffPath": "architecture/evidence/cms-pin-delta.patch",
-  "fullDocumentDiffSha256": "e4b680171f8a987eeb578c1050407842862bd14070e061bc03af57e2c83031e7",
+  "fullDocumentDiffSha256": "f8e6987231817c95477ee0a270479f36c3955a39cfbe5d476f0f2c1e668f9e6c",
   "reviewedDelta": [
     "Native Effect construction is now explicitly distinct from ordinary Promise journals/resources; native Scope owns finalization. The SDK roots stay Promise because HTTP client creation is passive, borrows config and owns no resource or async work.",
     "Lifecycle kernel public release admission is distinct from G1/product adoption. The SDK roots remain static and do not need generation lifecycle ownership.",
