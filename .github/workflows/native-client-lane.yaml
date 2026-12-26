@@ -27,7 +27,7 @@ jobs:
       NATIVE_CLIENT_SCOPE: ${{ inputs.review_router && 'gateway-native-review-router' || 'gateway-native' }}
       REVIEW_ROUTER_ENABLED: ${{ inputs.review_router }}
       NPM_CONFIG_ENGINE_STRICT: "true"
-      NATIVE_COMMIT: 9fc45a440eefcad815e16775200407b839419313
+      NATIVE_COMMIT: 6d90ce17a13354762839fefa5335602727bc65e4
       GATEWAY_READER_COMMIT: bcfcde2d06d7bbdb941258e1908986b9f5718feb
       REVIEW_ROUTER_COMMIT: b832f80a6fe05eeabbd83d549da850273e6a6878
       REVIEW_ACTION_COMMIT: 0454fc0a3af15f94522c7c31cce59c0c62af6567
@@ -73,7 +73,7 @@ jobs:
           node-version: ${{ matrix.node }}
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
-          go-version: "1.27.4"
+          go-version: "1.27.5"
           cache: false
       - name: Prepare exact source and pinned real clients
         run: |
@@ -238,7 +238,7 @@ jobs:
           import { join } from 'node:path';
           import { goTestEvidence } from './services/account-gateway/test/fixtures/native-cli/evidence.ts';
           const suites = [
-            ['service', '^Test(Gateway(AccountInfo|AccountModelsReadFencesAndRedaction|GLMAccountModelsCatalog|NVIDIAAccountModelsPhysicalRouteAndFences|OpenRouterModelsSourcePolicyAndCache|QuotaAndInfo|Codex(Info|RetainedInfo|Maintenance)|Claude(Info|Continuation|ThinkingCarrier)|GrokInfo|OAuthInfo|AccountCapabilities|GeminiContinuation|NativeGemini|NativeClaudeReview|NativeOfficial|NativeAnthropicSchema|NativeMiniMax(WireDefaultTierAndReasoningHistory|ReasoningHistoryBounded)$|NativeOpenRouterAcceptsReplayedReasoningText$|NativeOAuthImport|NVIDIABuildChatUpstreamStatusDiagnostic)|ForwardResponses_(ForceChatCompletionsRoutes|ChatFallback)|ForwardResponsesChatCompletionsFallbackKeepsFunctionArgumentsSingle)', [
+            ['service', '^Test(Gateway(AccountInfo|AccountModelsReadFencesAndRedaction|GLMAccountModelsCatalog|NVIDIAAccountModelsPhysicalRouteAndFences|OpenRouterModelsSourcePolicyAndCache|QuotaAndInfo|Codex(Info|RetainedInfo|Maintenance)|Claude(Info|Continuation|ThinkingCarrier)|GrokInfo|OAuthInfo|AccountCapabilities|GeminiContinuation|NativeGemini|NativeClaudeReview|NativeOfficial|NativeAnthropicSchema|NativeMiniMax(WireDefaultTierAndReasoningHistory|ReasoningHistoryBounded)$|NativeOpenRouterAcceptsReplayedReasoningText$|NativeOAuthImport|NativeNVIDIABuildChatUpstreamStatusDiagnostic)|ForwardResponses_(ForceChatCompletionsRoutes|ChatFallback)|ForwardResponsesChatCompletionsFallbackKeepsFunctionArgumentsSingle)', [
               'TestGatewayAccountInfoReaderUsesCurrentSnapshotAndFinalAuthority',
               'TestGatewayAccountModelsReadFencesAndRedaction',
               'TestGatewayGLMAccountModelsCatalog',
@@ -260,7 +260,7 @@ jobs:
               'TestForwardResponses_ChatFallbackCachesStreamedReasoning',
               'TestForwardResponses_ChatFallbackRestoresReasoningFromCache',
               'TestForwardResponsesChatCompletionsFallbackKeepsFunctionArgumentsSingle',
-              'TestGatewayNVIDIABuildChatUpstreamStatusDiagnostic',
+              'TestGatewayNativeNVIDIABuildChatUpstreamStatusDiagnostic',
             ]],
             ['bootstrap', '^Test(NativeAccountCapabilities|NativeOfficialAPIConfig|NativeConnectionCleanupAuthorityStoredTuple|GatewayAccountLimitsAuthorityHTTP)', [
               'TestNativeAccountCapabilitiesExposeImportsOnlyWithComposedCodex',

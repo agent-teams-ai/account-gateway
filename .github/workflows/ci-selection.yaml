@@ -113,3 +113,5 @@ jobs:
           path: ${{ steps.select.outputs.receipt_path }}
           if-no-files-found: error
           retention-days: 14
+      - name: Verify one exact native revision across all qualification lanes
+        run: node scripts/native-revision.ts --check

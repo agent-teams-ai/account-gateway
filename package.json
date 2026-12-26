@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "node --run check:toolchain-config && node --run test:consumer-pin && node --test tests/*.test.mjs tests/*.test.mts tests/whole-consumer.test.ts tests/account-info.test.ts tests/provider-connections-v3.test.ts tests/request-retry-proof-sdk.test.ts tests/get-modular.test.ts",
+    "test": "node --run check:toolchain-config && node --run test:consumer-pin && node --run check:native-revision && node --test tests/*.test.mjs tests/*.test.mts tests/whole-consumer.test.ts tests/account-info.test.ts tests/provider-connections-v3.test.ts tests/request-retry-proof-sdk.test.ts tests/get-modular.test.ts",
     "typecheck:tests": "tsc --project tsconfig.tests.json",
     "test:static": "node --run check:toolchain-config && node --run test:consumer-pin && node --test --test-name-pattern=\"public Core/Assembly\" tests/client.test.mjs && node --test tests/source-policy.test.mjs && node --test tests/get-modular.test.ts",
     "test:consumer-pin": "tsc --project tsconfig.consumer-pin.json && node --test tests/consumer-module-pin.test.ts",
@@ -17,7 +17,8 @@
     "lint": "stack-toolchain lint",
     "format:check": "stack-toolchain format:check",
     "foundation:dev-only": "agent-teams-foundation assert-dev-only --consumer . --json",
-    "check:toolchain-config": "node scripts/check-toolchain-config.ts"
+    "check:toolchain-config": "node scripts/check-toolchain-config.ts",
+    "check:native-revision": "node scripts/native-revision.ts --check"
   },
   "devDependencies": {
     "@agent-teams/account-gateway": "workspace:*",
