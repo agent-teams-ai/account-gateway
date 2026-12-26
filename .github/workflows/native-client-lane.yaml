@@ -238,7 +238,7 @@ jobs:
           import { join } from 'node:path';
           import { goTestEvidence } from './services/account-gateway/test/fixtures/native-cli/evidence.ts';
           const suites = [
-            ['service', '^Test(Gateway(AccountInfo|AccountModelsReadFencesAndRedaction|GLMAccountModelsCatalog|NVIDIAAccountModelsPhysicalRouteAndFences|OpenRouterModelsSourcePolicyAndCache|QuotaAndInfo|Codex(Info|RetainedInfo|Maintenance)|Claude(Info|Continuation|ThinkingCarrier)|GrokInfo|OAuthInfo|AccountCapabilities|GeminiContinuation|NativeGemini|NativeClaudeReview|NativeOfficial|NativeAnthropicSchema|NativeMiniMax(WireDefaultTierAndReasoningHistory|ReasoningHistoryBounded)$|NativeOpenRouterAcceptsReplayedReasoningText$|NativeOAuthImport|NVIDIABuildChatUpstreamStatusDiagnostic)|ForwardResponses_(ForceChatCompletionsRoutes|ChatFallback)|ForwardResponsesChatCompletionsFallbackKeepsFunctionArgumentsSingle)', [
+            ['service', '^Test(Gateway(AccountInfo|AccountModelsReadFencesAndRedaction|GLMAccountModelsCatalog|NVIDIAAccountModelsPhysicalRouteAndFences|OpenRouterModelsSourcePolicyAndCache|QuotaAndInfo|Codex(Info|RetainedInfo|Maintenance)|Claude(Info|Continuation|ThinkingCarrier)|GrokInfo|OAuthInfo|AccountCapabilities|GeminiContinuation|NativeGemini|NativeClaudeReview|NativeOfficial|NativeAnthropicSchema|NativeMiniMax(WireDefaultTierAndReasoningHistory|ReasoningHistoryBounded)$|NativeOpenRouterAcceptsReplayedReasoningText$|NativeOAuthImport|NativeNVIDIABuildChatUpstreamStatusDiagnostic)|ForwardResponses_(ForceChatCompletionsRoutes|ChatFallback)|ForwardResponsesChatCompletionsFallbackKeepsFunctionArgumentsSingle)', [
               'TestGatewayAccountInfoReaderUsesCurrentSnapshotAndFinalAuthority',
               'TestGatewayAccountModelsReadFencesAndRedaction',
               'TestGatewayGLMAccountModelsCatalog',
@@ -260,7 +260,7 @@ jobs:
               'TestForwardResponses_ChatFallbackCachesStreamedReasoning',
               'TestForwardResponses_ChatFallbackRestoresReasoningFromCache',
               'TestForwardResponsesChatCompletionsFallbackKeepsFunctionArgumentsSingle',
-              'TestGatewayNVIDIABuildChatUpstreamStatusDiagnostic',
+              'TestGatewayNativeNVIDIABuildChatUpstreamStatusDiagnostic',
             ]],
             ['bootstrap', '^Test(NativeAccountCapabilities|NativeOfficialAPIConfig|NativeConnectionCleanupAuthorityStoredTuple|GatewayAccountLimitsAuthorityHTTP)', [
               'TestNativeAccountCapabilitiesExposeImportsOnlyWithComposedCodex',
