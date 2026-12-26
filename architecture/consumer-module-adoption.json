@@ -7,18 +7,17 @@
     "repository": "agent-teams-ai/get-modular",
     "path": "docs/architecture/common-assembly.md",
     "anchor": "consumer-module-standard",
-    "commit": "8305ea6409757da8e60dca074dce163d95c85e88",
-    "sha256": "3c5814ebf1ab1bd17688e49955aa0baa2ee91dd3a369adcea4d38aaccd53ba86",
-    "gitBlob": "df4eff7235ac781ec574903c6b2aec13bcd7bfaa"
+    "commit": "053f0577e363ffce7dfd0375d5aefe8824ab6ec5",
+    "sha256": "10ab5f59997da8163b24fdab534d73782ef3bfe0af6365f110f99ad1b8a2de4c",
+    "gitBlob": "8a0c128400f90a65dd7385b9e6153042414bb418"
   },
   "retainedEvidence": "architecture/evidence/common-assembly.md",
   "reviewEvidence": "architecture/evidence/cms-pin-review.json",
-  "qualification": "Reviewed document identity and retained-byte integrity only; no current CMS conformance claim.",
+  "qualification": "Reviewed current document identity and retained-byte integrity; descriptor/input/profileId roots, independent binding decisions, typed rejection, credential isolation and safe failure tests. Current CMS layout/conformance activation remains pending.",
   "outstanding": [
-    "Accept a local CMS adoption decision and exact boundary, exception and legacy inventories.",
-    "Qualify descriptors, groups and profileId roots beyond the bounded Core/Assembly 0.8.0 immutable module-entry migration; the package refresh does not activate CMS adoption.",
+    "Accept a complete local CMS adoption decision with exact legacy and exception inventories; docs/COMPOSITION.md accepts only the bounded descriptor/input/profileId migration.",
     "Map the current facade/get-modular layout to current CMS layout and source rules without weakening the existing FMS v1 scope.",
-    "Add consumer conformance, independent binding oracle and missing rejecting fixtures in fast/full gates before activating CMS adoption."
+    "Activate conformance-kit isolate/smoke/checkWiring/checkNamespaces, layout checks and remaining boundary rejecting fixtures in fast/full gates before claiming CMS adoption."
   ],
   "enforcement": [
     "pnpm check:toolchain-config",

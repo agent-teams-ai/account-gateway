@@ -98,7 +98,7 @@ import type {ManagementConfig, LifecycleConfig, LifecycleClient} from '@agent-te
 import {createLifecycleClient} from '@agent-teams/account-gateway/http';
 import {LIFECYCLE_CAPABILITY_CONTRACT, LIFECYCLE_CLIENT_CONTRACT, lifecycleAccount, lifecycleOperation} from '@agent-teams/account-gateway/contracts';
 import type {LifecycleAccount, LifecycleOperation} from '@agent-teams/account-gateway/contracts';
-import {constructManagementClient, bindExecutionFactory} from '@agent-teams/account-gateway/get-modular';
+import {constructManagementClient, executionClient} from '@agent-teams/account-gateway/get-modular';
 import type {ConnectionReader} from './consumer-port.mjs';
 import {createLlmClient, executionConnector, prepareStrictJsonSchema} from '@agent-teams/account-gateway/llm';
 import type {StrictJsonSchema} from '@agent-teams/account-gateway/llm';
@@ -128,7 +128,7 @@ export function selectedIdentity(operation: Operation): {accountRef: string; aut
  if(operation.state!=='applied' || operation.result?.kind!=='execution') return undefined;
  return {accountRef:operation.result.accountRef,authorizationEpoch:operation.result.authorizationEpoch};
 }
-export type Closure=[Account, Operation, Prepare, ListQuery, typeof constructManagementClient, typeof bindExecutionFactory];
+export type Closure=[Account, Operation, Prepare, ListQuery, typeof constructManagementClient, typeof executionClient];
 // The installed llm ports are exactly the client capabilities a fake must match.
 export function llmFor(control: ConsumerControlPort): LlmClient {
  return createLlmClient({control,connectExecution:executionConnector({origin:'http://127.0.0.1:1'})});

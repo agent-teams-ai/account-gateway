@@ -17,6 +17,7 @@ related:
   - ADR-0036
   - ADR-0037
   - ADR-0041
+  - ADR-0043
   - ARCH-CURRENT-CONTRACT
   - ARCH-MVP-IMPLEMENTATION-ROADMAP
 ---
@@ -60,8 +61,10 @@ The linked local profile maps Get Modular itself, not all consumers.
 
 The [current contract](current-contract.md) and this Assembly contract own graph
 compilation, exact bindings, preparation and construction handoff. Host owns
-permissions, readiness, lifecycle decisions and cleanup authority; modules
-register their own cleanup through the optional resources package. The local accepted adoption
+permissions, readiness, lifecycle decisions and cleanup authority. Promise modules
+can register cleanup through the optional resources package; an explicitly native
+Effect scope uses its own acquisition/finalization under
+[native ownership](#optional-native-effect-construction). The local accepted adoption
 ADR and consumer profile own concrete roots, composition owners, package pins,
 legacy boundaries, exceptions and actual verification commands. None may weaken
 organization rules or infer repository-wide conformance from one adopted slice.
@@ -111,16 +114,19 @@ or broad casts to hide capability, token or slot mismatches. A justified exact
 exception needs an accepted rationale and a rejecting test; it cannot authorize
 a false type claim.
 
-Construction may be async without making domain APIs async. Preserve Host-owned
-cleanup, the created journal and untransferred returned-product handoff. Do not
-introduce a generic lifecycle manager for passive construction. Module-registered
-cleanup uses the optional resources package; see
-[Module resource scopes](#module-resource-scopes).
+Construction may be async without making domain APIs async. Ordinary Promise
+execution preserves Host-owned cleanup, the created journal and untransferred
+returned-product handoff. Its module-registered cleanup uses the optional
+resources package; see [Module resource scopes](#module-resource-scopes).
+Explicit native Effect construction instead keeps its native Scope/error
+contract; see [native construction](#optional-native-effect-construction).
+Do not introduce a generic lifecycle manager for passive construction.
 
 ### Optional dynamic Host lifecycle candidate
 
 [ADR-0029](../decisions/0029-admit-an-optional-lifecycle-kernel-candidate.md)
-admits `@get-modular/lifecycle-kernel` only as a candidate shared policy package.
+defines the optional shared policy kernel. [ADR-0045](../decisions/0045-admit-public-lifecycle-kernel-releases.md)
+admits its qualified public release while keeping G1 and product adoption separate.
 The Host still owns trusted artifact admission, literal imports, grants,
 product generation IDs, readiness, routing, async work, resource handles,
 cleanup and recovery. Core/Assembly do not import the kernel. This does not
@@ -140,8 +146,8 @@ An observer timeout never releases held work or proves physical disposal.
 Record source SHA, exact package/archive hashes, this standard's full-document
 SHA-256 and retained copy, TEST/production classification and real rejecting
 commands in the consumer profile. A synthetic TEST Host can demonstrate these
-races but cannot establish production adoption or G1 public qualification.
-Until those gates and a product's local adoption decision pass, classify the
+races but cannot establish production adoption or G1 qualification.
+Until G1 qualification and the product's local adoption decision pass, classify the
 dynamic boundary as pending. Retained consumers that initiate **new** calls
 after owner retirement are outside the first kernel contract; supporting them
 requires a successor decision, separate evidence and product policy rather
@@ -195,8 +201,12 @@ Module authors:
    created. Never pass `Resources` of an ancestor or any `ScopeControl` down.
 5. Subscribe in your own scope, through an API that takes your `resources` and binds to `resources.signal`, such
    as `watch` and `load` of `@get-modular/observation`. Work shorter than the module subscribes in a `child()`
-   scope that it closes when the work ends. A provider API that still returns a disposer is wrapped as
-   `{ [Symbol.dispose]: unsubscribe }` and registered with `resources.use`.
+   scope that it closes when the work ends. An already-held provider disposer can be wrapped as
+   `{ [Symbol.dispose]: unsubscribe }` and transferred with `resources.use`; refusal leaves it with the caller.
+   Acquire a subscription inside `resources.setup` when `subscribe` can call user code before returning.
+   Check its signal before acquisition and before each synchronous listener effect; cleanup owns unsubscribe.
+   The provider must roll back acquisition that throws before returning its disposer. The
+   [external subscription recipe](../guides/module-authoring.md#9-resources) applies these existing custody rules.
 6. Running work is not a resource. Register dependencies, then the drain set, then the subscription, so release
    runs unsubscribe, drain, close; or make each operation a `child()`. A subscription bound to the scope's signal
    detaches before any cleanup, whatever its registration order; the order applies to subscriptions released by a
@@ -1092,7 +1102,7 @@ check invalid wiring before effects; [typed fixtures](../../tests/assembly/types
 and the [packed consumer](../../tests/assembly/packed-consumer.mjs)
 cover the public carrier. The [resource scope tests](../../tests/resources/assembly-scope.test.mjs),
 [input tests](../../tests/assembly/inputs.test.mjs), [builder tests](../../tests/assembly/builder.test.mjs),
-the [example compile test](../../tests/assembly/consumer-standard-examples.test.mjs)
+the [example compile test](../../tests/assembly/consumer-standard-examples.test.ts)
 for the examples of this document and of the [module authoring guide](../guides/module-authoring.md) and the [packed conformance consumer](../../packages/conformance/tests/packed-root.test.mjs)
 extend them, with the [profile completion tests](../../tests/assembly/profile-completion.test.mjs). These belong to the existing `bun run assembly:test`, `bun run resources:check`
 and `bun run conformance:check` commands, invoked by both fast and full gates, after
@@ -1124,7 +1134,7 @@ level; `C` is a Host map or a module's own map, usually derived with
 `implement<C>()(declaration, asyncFactory, adapter?)` returns an
 identity-authenticated module entry, a frozen null-prototype
 `{ declaration, factory }`, and `input<C>()(declaration)` an input entry
-`{ declaration }`. A private WeakSet authenticates each kind; copying descriptors,
+`{ declaration }`. Private identity tables authenticate each kind; copying descriptors,
 symbols, prototype or fields cannot forge one. This is identity checking, not code
 authorization. The optional `adapter` turns a factory written for another context
 into one for `FactoryContext`: Assembly calls `adapter(implementationId, factory)`
@@ -1151,7 +1161,8 @@ capability id, at any revision (Core still rejects a revision mismatch as
 `assembly.prepare.core-rejected`). Any other slot without a row (`optional`,
 `many`, or `required` with zero or several candidates) fails with
 `assembly.prepare.unresolved-binding` before any factory runs; `error.cause` lists
-every such slot with its candidates and the `groupPath` of its consumer. An
+every such slot with its candidates and the `groupPath` of its consumer within
+the diagnostic allocation ceiling below. An
 `optional` slot always needs a row: `[]` or one provider. Completion does not
 depend on the order or the nesting of `modules`, `roots` or `inputs`. A `"prepared"` result also carries the compiled
 `composition`. Give exactly one of `composition` and `profileId`.
@@ -1209,6 +1220,20 @@ entries. Validate alias own-key counts too. These are structural allocation
 ceilings, not another graph engine. No private Core imports. Changes to supported
 Core require rechecking this table against its successful-plan envelope.
 
+Profile completion also bounds the aggregate number of provider references in
+distinct candidate snapshots to 262144, including self-excluding snapshots.
+Repeated slot references to one snapshot do not consume this budget again.
+Exceeding this diagnostic allocation ceiling returns `assembly.prepare.limit`
+before Core or factories, without a partial unresolved-binding list. Explicit
+rows remain governed by the existing carrier limits and do not materialize
+self-excluding diagnostic lists for those slots.
+
+The selected-entry ceiling includes module entries and borrowed input entries
+together. Check it before collecting their metadata or completing a profile.
+The module-tree budget separately counts module entries and group nodes; inputs
+do not consume that tree budget. A group may therefore organize a valid mixed
+inventory at the selected-entry limit without making its inputs extra group nodes.
+
 With `profileId`, complete the profile from the captured entries and the captured
 `bindings`, counting rows and provider occurrences against the same ceilings first,
 and compile it once through public `compileComposition`; the returned plan is the
@@ -1228,6 +1253,45 @@ Metadata is cooperative Host-owned data. Reflection on executable Proxy objects
 may run code; these are not safe data. Modified intrinsics, arbitrary heap pressure
 and a fixed wall-clock bound are outside the contract. No raw-byte input ceiling
 is misrepresented as an enriched plan ceiling.
+
+## Optional native Effect construction
+
+[ADR-0043](../decisions/0043-plan-optional-native-effect-composition.md) admits an
+optional `@get-modular/effect` package over the same neutral preparation owner.
+Core and ordinary Assembly remain usable without Effect. The package README owns
+its exact qualified peer and source-candidate availability; adopting it is explicit.
+
+Assembly's additive `createEntryFamily<F>()` authenticates and captures a callable
+factory family, groups, completed profiles and verified `Wiring<F>`. The bridge
+returns inert steps, exact injections, roots and input declarations. It exposes
+no compiler replacement, runtime or executor. Inputs have no factory. The neutral
+`snapshotFactoryProduct`, `captureWiringInputs` and `injectionDependencies` helpers
+keep record/descriptor and cardinality policy shared. Ordinary Promise entries
+and Conformance wrappers still reject other carriers.
+
+Native `effectFor<C>().prepare()` consumes native entries and returns the same
+preparation failures or a prepared `.layer(Roots, { inputs })` constructor. The
+native Layer retains construction E/R from the selected typed inventory and owns
+its construction Scope. Returned operations retain their own errors and request
+requirements. Invalid borrowed input records fail through `InvalidInputs` before
+factory acquisition. Native failures/defects/interruption do not become Promise
+created journals, cleanup debt or a promise of retryable release.
+
+GM slots remain the inter-module selection authority; private native services and
+operation context are allowed. Use typed inventories before preparation for
+live/fake replacement. Each `.layer()` call captures fresh mapper identities and
+inputs; reuse its returned Layer deliberately to share within a native build.
+Independent factories may acquire in parallel; root listing order is not startup
+sequencing. A borrowed capability keeps its external owner and no disposer is
+registered for it.
+
+The application Host owns the work using its roots, including lazy streams and
+asynchronous finalizers. It must retain the owning resource scope until that work
+settles. Shared application/local session lifetimes and setup before workers are
+documented recipes, not a new runtime, automatic cache or lifetime-tag language.
+Follow the single [Effect integration practices](../../packages/effect/docs/practices.md)
+guide. The installed archive qualification exercises a real-resource test Host;
+product-specific adoption and shutdown guarantees require a named actual consumer.
 
 ## Execution and Promise carrier
 

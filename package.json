@@ -4,9 +4,9 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "node --run check:toolchain-config && node --run test:consumer-pin && node --test tests/*.test.mjs tests/*.test.mts tests/whole-consumer.test.ts tests/account-info.test.ts tests/provider-connections-v3.test.ts tests/request-retry-proof-sdk.test.ts",
+    "test": "node --run check:toolchain-config && node --run test:consumer-pin && node --test tests/*.test.mjs tests/*.test.mts tests/whole-consumer.test.ts tests/account-info.test.ts tests/provider-connections-v3.test.ts tests/request-retry-proof-sdk.test.ts tests/get-modular.test.ts",
     "typecheck:tests": "tsc --project tsconfig.tests.json",
-    "test:static": "node --run check:toolchain-config && node --run test:consumer-pin && node --test --test-name-pattern=\"public Core/Assembly\" tests/client.test.mjs && node --test tests/source-policy.test.mjs",
+    "test:static": "node --run check:toolchain-config && node --run test:consumer-pin && node --test --test-name-pattern=\"public Core/Assembly\" tests/client.test.mjs && node --test tests/source-policy.test.mjs && node --test tests/get-modular.test.ts",
     "test:consumer-pin": "tsc --project tsconfig.consumer-pin.json && node --test tests/consumer-module-pin.test.ts",
     "foundation": "agent-teams-foundation check architecture.source-dependencies --consumer .",
     "docs:check": "agent-teams-docs check --consumer . --profile docs.config.yaml",

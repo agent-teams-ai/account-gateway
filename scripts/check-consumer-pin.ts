@@ -6,9 +6,9 @@ const fail = (code: string): never => {
   throw new Error(`cms.pin.${code}`);
 };
 const approved = {
-  commit: "8305ea6409757da8e60dca074dce163d95c85e88",
-  sha256: "3c5814ebf1ab1bd17688e49955aa0baa2ee91dd3a369adcea4d38aaccd53ba86",
-  gitBlob: "df4eff7235ac781ec574903c6b2aec13bcd7bfaa",
+  commit: "053f0577e363ffce7dfd0375d5aefe8824ab6ec5",
+  sha256: "10ab5f59997da8163b24fdab534d73782ef3bfe0af6365f110f99ad1b8a2de4c",
+  gitBlob: "8a0c128400f90a65dd7385b9e6153042414bb418",
 };
 function record(value: unknown): Record<string, unknown> {
   if (value === null || typeof value !== "object" || Array.isArray(value)) {
@@ -48,6 +48,14 @@ export async function checkConsumerPin(root: string): Promise<void> {
     !/^[a-f0-9]{40}$/.test(String(pin.gitBlob))
   ) {
     fail("invalid-identity");
+  }
+  const deltaPath = "architecture/evidence/cms-pin-delta.patch";
+  if (review.fullDocumentDiffPath !== deltaPath) {
+    fail("delta-path");
+  }
+  const delta = await readFile(resolve(root, deltaPath));
+  if (createHash("sha256").update(delta).digest("hex") !== review.fullDocumentDiffSha256) {
+    fail("delta-drift");
   }
   const bytes = await readFile(resolve(root, "architecture/evidence/common-assembly.md"));
   if (createHash("sha256").update(bytes).digest("hex") !== pin.sha256) {

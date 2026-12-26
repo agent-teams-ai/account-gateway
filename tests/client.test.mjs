@@ -9,8 +9,13 @@ const sdk = await import(
 const gm = await import(
   process.env.GATEWAY_COMPOSITION ?? "../packages/account-gateway/dist/get-modular/index.js"
 );
-const { compileComposition } = await import("@get-modular/core");
-const { assemblyFor, implement } = await import("@get-modular/assembly");
+const {
+  assemblyFor,
+  declareModule,
+  defineContract,
+  implement,
+  input: borrowInput,
+} = await import("@get-modular/assembly");
 const account = {
   accountRef: "account-a",
   ownerRef: "owner-a",
@@ -586,54 +591,81 @@ test("streaming exposes first bytes, propagates cancellation, bounds output, cou
   assert.equal(dispatches, 1);
 });
 
-// Regression: invalid graph or missing module runs a configuration/resource constructor before validation.
-test("public Core/Assembly reject invalid slot and missing module with zero construction", async () => {
+// Regression: invalid wiring or missing borrowed credentials constructs a client before validation.
+test("public Core/Assembly reject invalid slot and missing input with zero construction", async () => {
   let constructed = 0;
   const assembly = assemblyFor();
-  const host = implement()(gm.managementHost, async () => {
+  const client = implement()(gm.managementDeclaration, async () => {
     constructed++;
-    return {
-      instance: undefined,
-      capabilities: {
+    return { instance: undefined, capabilities: { "account-gateway/management": undefined } };
+  });
+  const invalid = await assembly.prepare({
+    profileId: "test/invalid-slot",
+    modules: [client],
+    roots: { client },
+    inputs: { config: gm.managementConfig },
+    bindings: [
+      {
+        consumerImplementationId: gm.managementDeclaration.implementationId,
+        slotId: "bad",
+        providerImplementationIds: [gm.managementConfig.declaration.implementationId],
+      },
+    ],
+  });
+  assert.equal(invalid.status, "failed");
+  assert.equal(constructed, 0);
+  const missing = await assembly.prepare({
+    profileId: "test/missing-input",
+    modules: [client],
+    roots: { client },
+  });
+  assert.equal(missing.status, "failed");
+  assert.equal(constructed, 0);
+  const incompatibleConfig = defineContract()({
+    id: "account-gateway/management-config",
+    revision: 2,
+  });
+  const incompatible = borrowInput()(
+    declareModule({
+      moduleId: "test/incompatible-config",
+      implementationId: "test/incompatible-config/input",
+      owner: { authority: "test", path: ["config"] },
+      provides: [incompatibleConfig.provide()],
+      slots: [],
+    }),
+  );
+  const mismatch = await assembly.prepare({
+    profileId: "test/incompatible-client",
+    modules: [client],
+    roots: { client },
+    inputs: { config: incompatible },
+  });
+  assert.equal(mismatch.status, "failed");
+  assert.equal(mismatch.error.code, "assembly.prepare.core-rejected");
+  assert.equal(constructed, 0);
+  const preparation = await assembly.prepare({
+    profileId: "test/borrowed-input",
+    modules: [client],
+    roots: { client },
+    inputs: { config: gm.managementConfig },
+  });
+  assert.equal(preparation.status, "prepared");
+  assert.equal(constructed, 0);
+  assert.equal((await preparation.prepared.run()).status, "failed");
+  assert.equal(constructed, 0);
+  const result = await preparation.prepared.run({
+    inputs: {
+      config: {
         "account-gateway/management-config": {
           origin: "http://127.0.0.1:1",
           role: "management",
           token: "fixture",
         },
       },
-    };
+    },
   });
-  const client = gm.bindManagementFactory(assembly);
-  const invalid = structuredClone(gm.managementProfile);
-  invalid.bindings[0].slotId = "bad";
-  assert.equal(
-    (
-      await compileComposition({
-        declarations: [gm.managementHost, gm.managementDeclaration],
-        profile: invalid,
-      })
-    ).ok,
-    false,
-  );
-  assert.equal(constructed, 0);
-  const composition = await compileComposition({
-    declarations: [gm.managementHost, gm.managementDeclaration],
-    profile: gm.managementProfile,
-  });
-  assert.equal(composition.ok, true);
-  assert.equal(
-    (await assembly.prepare({ composition, modules: [client], roots: { client } })).status,
-    "failed",
-  );
-  assert.equal(constructed, 0);
-  const prepared = await assembly.prepare({
-    composition,
-    modules: [host, client],
-    roots: { client },
-  });
-  assert.equal(prepared.status, "prepared");
-  assert.equal(constructed, 0);
-  assert.equal((await prepared.prepared.run()).status, "succeeded");
+  assert.equal(result.status, "succeeded");
+  assert.equal(result.created.length, 1);
   assert.equal(constructed, 1);
 });
 

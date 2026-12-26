@@ -21,9 +21,9 @@ void test("consumer pin rejects unreviewed identities, retained-byte drift and a
       spawnSync(process.execPath, ["scripts/check-topology.mjs", root], { encoding: "utf8" });
     assert.equal(check().status, 0);
     for (const [before, after, code] of [
-      ["8305ea6409757da8e60dca074dce163d95c85e88", "0".repeat(40), "review-mismatch"],
+      ["053f0577e363ffce7dfd0375d5aefe8824ab6ec5", "0".repeat(40), "review-mismatch"],
       [
-        "3c5814ebf1ab1bd17688e49955aa0baa2ee91dd3a369adcea4d38aaccd53ba86",
+        "10ab5f59997da8163b24fdab534d73782ef3bfe0af6365f110f99ad1b8a2de4c",
         "0".repeat(64),
         "review-mismatch",
       ],
@@ -36,6 +36,13 @@ void test("consumer pin rejects unreviewed identities, retained-byte drift and a
       assert.ok(rejected.stderr.includes("cms.pin." + code), rejected.stderr);
     }
     await writeFile(profilePath, original);
+    const deltaPath = root + "/architecture/evidence/cms-pin-delta.patch";
+    const delta = await readFile(deltaPath);
+    await writeFile(deltaPath, "unreviewed delta\n");
+    const deltaDrift = check();
+    assert.equal(deltaDrift.status, 1);
+    assert.match(deltaDrift.stderr, /cms\.pin\.delta-drift/);
+    await writeFile(deltaPath, delta);
     await writeFile(root + "/architecture/evidence/common-assembly.md", "unreviewed bytes\n");
     const drift = check();
     assert.equal(drift.status, 1);

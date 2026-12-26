@@ -1,6 +1,13 @@
-import { compileComposition, defineModule, required } from "@get-modular/core";
-import { assemblyFor, implement } from "@get-modular/assembly";
-import type { Assembly, CapabilityContract } from "@get-modular/assembly";
+import { required } from "@get-modular/core";
+import {
+  assemblyFor,
+  declareModule,
+  defineContract,
+  implement,
+  input,
+  type Assembly,
+  type CapabilitiesOf,
+} from "@get-modular/assembly";
 import { createManagementClient, createExecutionClient, GatewayError } from "../http/index.js";
 import type {
   ManagementConfig,
@@ -9,173 +16,127 @@ import type {
   ExecutionClient,
 } from "../http/index.js";
 
-const compatibility = Object.freeze({
-  family: "exact",
-  familyVersion: 1,
-  token: "account-gateway/v1",
-} as const);
-export const managementHost = defineModule({
-  kind: "get-modular.module-declaration",
-  schemaVersion: 1,
+export const ManagementConfigContract = defineContract<ManagementConfig>()({
+  id: "account-gateway/management-config",
+  revision: 1,
+});
+export const ExecutionConfigContract = defineContract<ExecutionConfig>()({
+  id: "account-gateway/execution-config",
+  revision: 1,
+});
+export const Management = defineContract<ManagementClient>()({
+  id: "account-gateway/management",
+  revision: 1,
+});
+export const Execution = defineContract<ExecutionClient>()({
+  id: "account-gateway/execution",
+  revision: 1,
+});
+export type ClientContracts =
+  | typeof ManagementConfigContract
+  | typeof ExecutionConfigContract
+  | typeof Management
+  | typeof Execution;
+export interface ClientCapabilities extends CapabilitiesOf<ClientContracts> {}
+
+const managementInputDeclaration = declareModule({
   moduleId: "account-gateway/management-host",
   implementationId: "account-gateway/management-host/static",
-  owner: { authority: "consumer", path: ["gateway"] },
+  owner: { authority: "account-gateway", path: ["gateway"] },
   slots: [],
-  provides: [{ capabilityId: "account-gateway/management-config", compatibility }],
-} as const);
-export const executionHost = defineModule({
-  kind: "get-modular.module-declaration",
-  schemaVersion: 1,
+  provides: [ManagementConfigContract.provide()],
+});
+const executionInputDeclaration = declareModule({
   moduleId: "account-gateway/execution-host",
   implementationId: "account-gateway/execution-host/static",
-  owner: { authority: "consumer", path: ["gateway"] },
+  owner: { authority: "account-gateway", path: ["gateway"] },
   slots: [],
-  provides: [{ capabilityId: "account-gateway/execution-config", compatibility }],
-} as const);
-export const managementDeclaration = defineModule({
-  kind: "get-modular.module-declaration",
-  schemaVersion: 1,
+  provides: [ExecutionConfigContract.provide()],
+});
+export const managementDeclaration = declareModule({
   moduleId: "account-gateway/management",
   implementationId: "account-gateway/management/http-v1",
-  owner: { authority: "agent-teams", path: ["account-gateway"] },
-  slots: [
-    {
-      slotId: "config",
-      capabilityId: "account-gateway/management-config",
-      compatibility,
-      cardinality: required(),
-    },
-  ],
-  provides: [{ capabilityId: "account-gateway/management", compatibility }],
-} as const);
-export const executionDeclaration = defineModule({
-  kind: "get-modular.module-declaration",
-  schemaVersion: 1,
+  owner: { authority: "account-gateway", path: ["account-gateway"] },
+  slots: [ManagementConfigContract.slot("config", required())],
+  provides: [Management.provide()],
+});
+export const executionDeclaration = declareModule({
   moduleId: "account-gateway/execution",
   implementationId: "account-gateway/execution/http-v1",
-  owner: { authority: "agent-teams", path: ["account-gateway"] },
-  slots: [
-    {
-      slotId: "config",
-      capabilityId: "account-gateway/execution-config",
-      compatibility,
-      cardinality: required(),
-    },
-  ],
-  provides: [{ capabilityId: "account-gateway/execution", compatibility }],
-} as const);
-export const managementProfile = Object.freeze({
-  kind: "get-modular.composition-profile",
-  schemaVersion: 1,
-  profileId: "account-gateway/management-static",
-  roots: [managementDeclaration.moduleId],
-  selections: [managementHost, managementDeclaration].map(({ moduleId, implementationId }) => ({
-    moduleId,
-    implementationId,
-  })),
-  bindings: [
-    {
-      consumerImplementationId: managementDeclaration.implementationId,
-      slotId: "config",
-      providerImplementationIds: [managementHost.implementationId],
-    },
-  ],
-} as const);
-export const executionProfile = Object.freeze({
-  kind: "get-modular.composition-profile",
-  schemaVersion: 1,
-  profileId: "account-gateway/execution-static",
-  roots: [executionDeclaration.moduleId],
-  selections: [executionHost, executionDeclaration].map(({ moduleId, implementationId }) => ({
-    moduleId,
-    implementationId,
-  })),
-  bindings: [
-    {
-      consumerImplementationId: executionDeclaration.implementationId,
-      slotId: "config",
-      providerImplementationIds: [executionHost.implementationId],
-    },
-  ],
-} as const);
-export type ClientCapabilities = {
-  "account-gateway/management-config": CapabilityContract<ManagementConfig, "account-gateway/v1">;
-  "account-gateway/execution-config": CapabilityContract<ExecutionConfig, "account-gateway/v1">;
-  "account-gateway/management": CapabilityContract<ManagementClient, "account-gateway/v1">;
-  "account-gateway/execution": CapabilityContract<ExecutionClient, "account-gateway/v1">;
-};
-/** Retains the Host helper signature; immutable entries are independent of an Assembly. */
-export function bindManagementFactory(_assembly: Assembly<ClientCapabilities>) {
-  return implement<ClientCapabilities>()(managementDeclaration, async ({ config }) => {
+  owner: { authority: "account-gateway", path: ["account-gateway"] },
+  slots: [ExecutionConfigContract.slot("config", required())],
+  provides: [Execution.provide()],
+});
+export const managementConfig = input<ClientCapabilities>()(managementInputDeclaration);
+export const executionConfig = input<ClientCapabilities>()(executionInputDeclaration);
+export const managementClient = implement<ClientCapabilities>()(
+  managementDeclaration,
+  async ({ config }) => {
     const client = createManagementClient(config);
     return { instance: client, capabilities: { "account-gateway/management": client } };
-  });
-}
-/** Retains the Host helper signature; immutable entries are independent of an Assembly. */
-export function bindExecutionFactory(_assembly: Assembly<ClientCapabilities>) {
-  return implement<ClientCapabilities>()(executionDeclaration, async ({ config }) => {
+  },
+);
+export const executionClient = implement<ClientCapabilities>()(
+  executionDeclaration,
+  async ({ config }) => {
     const client = createExecutionClient(config);
     return { instance: client, capabilities: { "account-gateway/execution": client } };
+  },
+);
+
+export function composeManagement(api: Assembly<ClientCapabilities>) {
+  return api.prepare({
+    profileId: "account-gateway/management-static",
+    modules: [managementClient],
+    roots: { client: managementClient },
+    inputs: { config: managementConfig },
   });
 }
-/** Host passes credentials only to construction, never to declaration/profile. */
-export async function constructManagementClient(
-  settings: ManagementConfig,
-): Promise<ManagementClient> {
-  const assembly = assemblyFor<ClientCapabilities>();
-  const host = implement<ClientCapabilities>()(managementHost, async () => ({
-    instance: undefined,
-    capabilities: { "account-gateway/management-config": settings },
-  }));
-  const client = bindManagementFactory(assembly);
-  const composition = await compileComposition({
-    declarations: [managementHost, managementDeclaration],
-    profile: managementProfile,
+export function composeExecution(api: Assembly<ClientCapabilities>) {
+  return api.prepare({
+    profileId: "account-gateway/execution-static",
+    modules: [executionClient],
+    roots: { client: executionClient },
+    inputs: { config: executionConfig },
   });
-  if (!composition.ok) {
-    throw new GatewayError("invalid_input", "not_dispatched");
-  }
-  const prepared = await assembly.prepare({
-    composition,
-    modules: [host, client],
-    roots: { client },
-  });
-  if (prepared.status !== "prepared") {
-    throw new GatewayError("invalid_input", "not_dispatched");
-  }
-  const result = await prepared.prepared.run();
+}
+
+// Preparation is inert and shared; every run receives its own borrowed credentials.
+const managementPreparation = composeManagement(assemblyFor<ClientCapabilities>());
+const executionPreparation = composeExecution(assemblyFor<ClientCapabilities>());
+type Construction<Client> =
+  | { readonly status: "succeeded"; readonly roots: { readonly client: Client } }
+  | { readonly status: "failed" | "cancelled" };
+function clientFrom<Client>(result: Construction<Client>): Client {
   if (result.status !== "succeeded") {
     throw new GatewayError("invalid_input", "not_dispatched");
   }
   return result.roots.client;
+}
+/** Host supplies credentials only to the run, never to declarations or preparation. */
+export async function constructManagementClient(
+  settings: ManagementConfig,
+): Promise<ManagementClient> {
+  const preparation = await managementPreparation;
+  if (preparation.status !== "prepared") {
+    throw new GatewayError("invalid_input", "not_dispatched");
+  }
+  return clientFrom(
+    await preparation.prepared.run({
+      inputs: { config: { "account-gateway/management-config": settings } },
+    }),
+  );
 }
 export async function constructExecutionClient(
   settings: ExecutionConfig,
 ): Promise<ExecutionClient> {
-  const assembly = assemblyFor<ClientCapabilities>();
-  const host = implement<ClientCapabilities>()(executionHost, async () => ({
-    instance: undefined,
-    capabilities: { "account-gateway/execution-config": settings },
-  }));
-  const client = bindExecutionFactory(assembly);
-  const composition = await compileComposition({
-    declarations: [executionHost, executionDeclaration],
-    profile: executionProfile,
-  });
-  if (!composition.ok) {
+  const preparation = await executionPreparation;
+  if (preparation.status !== "prepared") {
     throw new GatewayError("invalid_input", "not_dispatched");
   }
-  const prepared = await assembly.prepare({
-    composition,
-    modules: [host, client],
-    roots: { client },
-  });
-  if (prepared.status !== "prepared") {
-    throw new GatewayError("invalid_input", "not_dispatched");
-  }
-  const result = await prepared.prepared.run();
-  if (result.status !== "succeeded") {
-    throw new GatewayError("invalid_input", "not_dispatched");
-  }
-  return result.roots.client;
+  return clientFrom(
+    await preparation.prepared.run({
+      inputs: { config: { "account-gateway/execution-config": settings } },
+    }),
+  );
 }

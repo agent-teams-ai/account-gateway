@@ -2,8 +2,8 @@
 
 Scope is the new SDK's optional construction entry only. Consumer application
 ports and policy stay consumer-owned; safe wire DTOs belong in adapters. The
-provided management/execution profiles select explicit Host config and HTTP
-client factories. Host config carries credentials only at construction time.
+management/execution roots complete their profiles from typed config inputs and HTTP
+client entries. Credentials are borrowed run inputs, never entry closures or preparation data.
 Invalid slots are rejected by Core; missing module entries are rejected by Assembly
 before any Host or client constructor runs. The Host owns stream cancellation.
 
@@ -14,8 +14,8 @@ are pinned in the generated pnpm-lock.yaml. Artifact behavior still requires the
 exact packed SDK to pass the installed-consumer gate.
 
 The reviewed Get Modular Consumer Module Standard source revision is
-8305ea6409757da8e60dca074dce163d95c85e88, full-document SHA-256
-3c5814ebf1ab1bd17688e49955aa0baa2ee91dd3a369adcea4d38aaccd53ba86.
+053f0577e363ffce7dfd0375d5aefe8824ab6ec5, full-document SHA-256
+10ab5f59997da8163b24fdab534d73782ef3bfe0af6365f110f99ad1b8a2de4c.
 The [pending CMS profile](../architecture/consumer-module-adoption.json) and
 [full-document delta review](../architecture/evidence/cms-pin-review.json) bind
 that exact revision to retained non-authoritative bytes. This pin update reviews
@@ -25,10 +25,11 @@ topology gate rejects pin/evidence drift, and `pnpm test:consumer-pin` checks it
 `test:static` and `test`. These checks qualify document integrity only.
 The gate owns the approved revision tuple in code; changing it requires a reviewed pin update.
 
-The 2026-10-25 guidance review changes only Get Modular producer examples to
-`bun run` for assembly, resources, conformance and observation checks. Gateway
-continues using its own pinned pnpm workspace and qualification commands. This
-producer documentation change does not adopt Bun as the Gateway package manager.
+The 2026-12-26 delta review covers optional native Effect ownership, public
+lifecycle-kernel admission, subscription custody and profile allocation ceilings.
+None requires an execution-model change for these passive borrowed-input roots.
+The retained patch is checked alongside the full document; producer command examples
+do not change Gateway's pinned pnpm package manager.
 
 The root `tsconfig.json` is the real solution discovery index over SDK emission,
 root tests, consumer-pin checks and the private service. SDK emission keeps its
@@ -58,15 +59,12 @@ their exact source and archive; a changed main tuple requires new validation.
 Checkpoint A runs public lint and format checks after SDK emission, and the
 configuration guard rejects removing either command or moving them before build.
 
-Current CMS activation remains pending: accept a local adoption decision and exact
-boundary/legacy/exception inventory, qualify descriptor/group and `profileId`
-authoring beyond the bounded immutable module-entry migration, map the current
-layout to CMS rules, and add consumer conformance and independent wiring-oracle checks. The
-existing four-key `ClientCapabilities` manual map stays valid and unchanged.
-When concrete descriptor-derived feature maps are introduced, follow the pinned
-standard's complete descriptor unions and separate `CapabilitiesOf` bases; retain
-transitive and unused keys and early conflict checks. New composition work must
-resolve the profile's pending adoption before claiming current CMS conformance.
+Current CMS activation remains pending: complete the exact legacy/exception inventory,
+map the existing layout to CMS rules, and activate conformance-kit and layout checks.
+This delivery qualifies the bounded descriptor/input/profileId migration, independent
+binding expectations, typed rejection and concurrent credential isolation. It does not
+claim complete CMS adoption. The four-key `ClientCapabilities` map now derives from
+its complete `ClientContracts` descriptor union with no handwritten token map.
 
 Feature Module Standard v1 authority is organization .github commit
 eef92e7fd40f538b4e9ba03e01bbd4e2d23f12f2, declared full-byte digest
@@ -125,26 +123,56 @@ requires a directory, and dot roots are rejected. This is an explicit adoption
 limit, not repository-wide document coverage. Revisit when the supported tool
 adds root-file catalogs; do not change its parser or provide a substitute check.
 
-## Dependency refresh qualification
+## Descriptor and input composition migration (2026-12-26)
 
-Issue #122 advances the four Core/Assembly pins together to the published 0.8.0
-pair and Foundation to 3.1.0 as development-only tooling, with the generated pnpm
-lock. Assembly entries use `implement<ClientCapabilities>()` and
-`prepare({ composition, modules, roots })`; public Core still compiles the explicit
-management/execution profiles before preparation. The existing
-`bindManagementFactory(assembly)` and `bindExecutionFactory(assembly)` signatures
-remain available. Their compatibility argument is intentionally unused because
-immutable module entries do not belong to an Assembly instance. Construction
-results, role separation, rejection before construction and the experimental LLM
-entry remain available. Failed compilation, preparation or construction still
-becomes `GatewayError("invalid_input", "not_dispatched")`.
+The optional `/get-modular` adapter retains passive static construction. Its explicit
+`composeManagement(api)` and `composeExecution(api)` roots use `prepare({ profileId })`.
+Assembly owns completion and compilation; there is no second direct assembly or
+handwritten profile table. Each root has one immutable HTTP client entry and one
+borrowed configuration input. Prepared instructions are shared; credentials are
+supplied afresh to every `run({ inputs })` and are absent from plans and declarations.
 
-The supported Node 26.11.1 and 24.21.0 lanes, TypeScript 7.0.2, focused
-composition regressions and both installed archive consumers qualify this
-change before merge. The existing Foundation source-dependency and dev-only
-checks remain authoritative; no formatting-profile opt-in, Effect dependency,
-new lifecycle owner or current CMS-conformance claim belongs to this refresh.
-Social Monitor's digest-pinned private SDK is a separate downstream change:
-replace it only after upstream qualification, two identical package builds and
-the consumer's runtime-identity, contract and end-to-end checks. No production
-cutover or public package publication is included.
+The native `@get-modular/effect` adapter was explicitly evaluated. These roots acquire
+no resources, subscriptions or background work, and client construction does no I/O.
+There is no construction typed-failure or Layer requirement to justify adding an
+executor. Promise construction therefore stays lightweight. The HTTP adapter keeps
+validation and the existing safe `GatewayError("invalid_input", "not_dispatched")`
+construction failure; the Host still owns request/stream cancellation. No second
+lifetime owner or live replacement guarantee is introduced.
+
+The narrow reusable mechanism is already owned by `@get-modular/assembly`:
+descriptors, declared inputs and profile completion. Reusing it removes duplicate
+wire tokens, host factories and profile rows. Product roles, credential validation
+and safe errors stay in Gateway. A new shared factory framework or local resolver
+would add indirection without a distinct contract.
+
+This private 0.1.0 adapter deliberately breaks its low-level authoring API:
+
+- `bindManagementFactory(assembly)` and `bindExecutionFactory(assembly)` become
+  top-level `managementClient` and `executionClient` entries.
+- `managementHost` / `executionHost` declarations become `managementConfig` /
+  `executionConfig` input entries. They have no factory; provide the matching
+  capability record under the root's `config` input alias on every run.
+- `managementProfile` / `executionProfile` are removed. Call `composeManagement(api)` /
+  `composeExecution(api)` and inspect the returned `composition` instead.
+- The former shared `account-gateway/v1` token becomes descriptor-derived
+  `<capability-id>/r1` for each of the four permanent capability IDs. Custom providers
+  and consumers must use the exported descriptors together; mixing the old token
+  or another revision is rejected before construction. No compatibility alias remains.
+- The high-level `constructManagementClient(settings)` and
+  `constructExecutionClient(settings)` signatures and HTTP behavior stay unchanged.
+
+The adapter's current `get-modular/` placement remains the exact existing FMS v1
+composition mapping. Moving the whole facade to current CMS layout is still pending.
+The localized existing black-box `.mjs` regression and installed-consumer template
+rename are retained because migrating those large suites would expand this bounded
+change; new runtime and strict type probes
+are `.ts` and included in the existing test/typecheck commands. Both roots remain
+independently selectable same-release SDK adapter boundaries, not separately published
+plugin contracts or a qualified live-update profile.
+
+The Core/Assembly 0.8.0 pins and generated lockfile stay unchanged. Tests exercise
+both actual roots and HTTP clients only against disposable local TEST servers.
+Required installed NodeNext/Bundler archive qualification, source-policy, topology,
+document integrity and safe-error checks remain in force. No product cutover,
+public package publication or downstream digest replacement is included.

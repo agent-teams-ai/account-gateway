@@ -1,0 +1,77 @@
+{
+  "reviewedOn": "2026-12-26",
+  "owner": "gateway-maintainers",
+  "sourceBase": "efdcd87ade6f22406b5a965816c44b9857a2f77e",
+  "scope": "Optional SDK /get-modular construction adapter only; no product requests or hosted jobs.",
+  "packages": {
+    "@get-modular/core": "0.8.0",
+    "@get-modular/assembly": "0.8.0",
+    "typescript": "7.0.2",
+    "pnpm": "11.28.2"
+  },
+  "executionChoice": "Promise: passive clients borrow config and acquire no scoped resources; native @get-modular/effect evaluated, no second executor or lifetime owner needed.",
+  "checks": [
+    {
+      "command": "pnpm install --frozen-lockfile",
+      "status": "passed"
+    },
+    {
+      "command": "pnpm build",
+      "status": "passed"
+    },
+    {
+      "command": "pnpm typecheck && pnpm lint && pnpm format:check",
+      "runtime": "Node 26.15.1",
+      "status": "passed"
+    },
+    {
+      "command": "pnpm test:static",
+      "runtime": "Node 26.15.1",
+      "status": "passed",
+      "includes": "consumer pin/delta rejection, zero construction on bad slot/missing input/revision, source policy, independent root expectations and real TEST HTTP credential isolation"
+    },
+    {
+      "command": "pnpm test",
+      "runtime": "Node 26.15.1",
+      "status": "failed-environment",
+      "tests": 151,
+      "passed": 133,
+      "failed": 18,
+      "reason": "Unchanged CI-selection/whole-consumer fixtures use /var temp paths, while Git/realpath returns /private/var on macOS."
+    },
+    {
+      "command": "TMPDIR=/private/tmp node --test tests/ci-selection.test.mjs tests/whole-consumer.test.ts",
+      "runtime": "Node 26.15.1",
+      "status": "passed",
+      "tests": 45,
+      "note": "All original 18 failures pass with a canonical physical temp root; no CI-selector or whole-consumer source changes."
+    },
+    {
+      "command": "pnpm check:topology && pnpm foundation && pnpm foundation:dev-only && pnpm docs:check",
+      "status": "passed"
+    },
+    {
+      "command": "Node 24.21.0: focused client construction + tests/get-modular.test.ts",
+      "status": "passed",
+      "tests": 4
+    },
+    {
+      "command": "scripts/qualify-consumers.sh exact SDK archive",
+      "status": "incomplete-environment",
+      "archiveSha256": "3223bc278875a0b43c64d4ee7d22eaaff440a1e4534040208405203539023b5d",
+      "result": "First consumer installed runtime exports, browser denial, TypeScript closure and role separation passed. Second install hit ENOSPC before NodeNext/Bundler qualification completed; no full archive qualification claim."
+    },
+    {
+      "command": "Official Node 26.11.1 archive acquisition and verification",
+      "status": "verified-download-only",
+      "sha256": "0ef9b443000681bffc062ec126d53f97933ea9b086ea73dcba0480d87e639b39",
+      "result": "SHA256 matches official SHASUMS256.txt; extraction hit ENOSPC, so no exact-26.11.1 execution evidence."
+    }
+  ],
+  "selfReview": "Checked complete production diff for one compilation authority, unchanged high-level signatures, per-run borrowed credentials, exact descriptor tokens, safe error translation, and absence of GM changes in business/HTTP policy. Separate parent review and required CI still needed.",
+  "remaining": [
+    "Complete exact Node 26.11.1/24.21.0 required lanes and both installed archive consumers when space/CI is available.",
+    "CMS remains pending for complete inventories, current layout mapping and conformance-kit/layout enforcement, as enumerated in consumer-module-adoption.json."
+  ],
+  "cleanup": "Removed only this task's completed disposable /tmp/gateway-gm-ready-20261226-consumers and partial gateway-runtime/node-v26.11.1 extraction after ENOSPC; retained SDK and official runtime archives/checksums outside the checkout."
+}
