@@ -134,7 +134,7 @@ jobs:
           node --test services/account-gateway/test/run-access-postgres.test.ts
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
-          go-version: "1.27.4"
+          go-version: "1.27.5"
           cache: false
       - name: Joined native non-entry proof through private and public ingress
         timeout-minutes: 20
@@ -146,7 +146,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(node --version)" = "v${{ matrix.node }}"
-          test "$(go env GOVERSION)" = go1.27.4
+          test "$(go env GOVERSION)" = go1.27.5
           joined_root="$(mktemp -d "$RUNNER_TEMP/gateway-native-non-entry.XXXXXX")"
           mkdir -p "$joined_root/go-cache" "$joined_root/go-modules" "$joined_root/go" "$joined_root/tmp"
           export GOCACHE="$joined_root/go-cache"

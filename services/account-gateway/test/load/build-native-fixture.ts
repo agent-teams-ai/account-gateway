@@ -104,7 +104,7 @@ function main() {
     run("git", ["status", "--porcelain", "--untracked-files=all"], source) === "",
     "clean-native-source-required",
   );
-  check(run(go, ["version"], source).startsWith("go version go1.27.4 "), "go-1-27-4-required");
+  check(run(go, ["version"], source).startsWith("go version go1.27.5 "), "go-1-27-5-required");
   mkdirSync(output, { recursive: true, mode: 0o700 });
   const receiptPath = join(output, "build-receipt.json");
   check(!existsSync(receiptPath), "fresh-output-required");
@@ -136,7 +136,7 @@ function main() {
       migrator,
       migratorSha256: digest(migrator),
       migrationAdapterSha256: createHash("sha256").update(migrationAdapterSource).digest("hex"),
-      goVersion: "go1.27.4",
+      goVersion: "go1.27.5",
       flags,
       target: "./cmd/account-gateway",
       CGO_ENABLED: "0",
