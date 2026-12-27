@@ -41,6 +41,7 @@ type Options = {
   go: string;
   output: string;
 };
+const goVersion = "go1.27.5";
 const extensionOracle = {
   rowId: "fixture-native-extension-responses-v1/fixture_browser_v1/same_consumer_build",
   profileId: "fixture-native-extension-responses-v1",
@@ -280,7 +281,7 @@ async function main() {
     "524396258c974948334eabe6f2c6b1d8e1979dfd048d67d535ad9e4550fa5b26",
   );
   phase = "go-toolchain";
-  assert.match(smallCommand(options.go, ["version"]), /^go version go1\.27\.4 /);
+  assert.equal(smallCommand(options.go, ["version"]).split(" ")[2], goVersion);
   phase = "postgres-toolchain";
   assert.match(
     smallCommand(join(options.pgBin, "postgres"), ["--version"]),
@@ -395,7 +396,7 @@ async function main() {
         rrCommit: options.rrCommit,
         sdkSHA256: options.sdkSHA256,
         binarySHA256: sha256(await readFile(binary)),
-        goVersion: "go1.27.4",
+        goVersion,
         nodeVersion: process.versions.node,
         timeBudget,
       },

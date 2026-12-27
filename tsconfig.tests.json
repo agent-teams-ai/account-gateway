@@ -6,6 +6,7 @@
     "lib": ["ES2024", "DOM"],
     "strict": true,
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "erasableSyntaxOnly": true,
     "skipLibCheck": false,
     "types": ["node"]
@@ -17,6 +18,7 @@
     "tests/provider-connections-v3.test.ts",
     "tests/request-retry-proof-sdk.test.ts",
     "tests/get-modular-types.ts",
-    "tests/get-modular.test.ts"
+    "tests/get-modular.test.ts",
+    "scripts/native-revision.ts"
   ]
 }
