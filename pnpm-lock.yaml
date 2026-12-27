@@ -18,11 +18,11 @@ importers:
         specifier: 3.1.0
         version: 3.1.0(@types/node@24.19.1)
       '@get-modular/assembly':
-        specifier: 0.8.0
-        version: 0.8.0
+        specifier: 0.9.0
+        version: 0.9.0
       '@get-modular/core':
-        specifier: 0.8.0
-        version: 0.8.0
+        specifier: 0.9.0
+        version: 0.9.0
       '@types/node':
         specifier: 24.19.1
         version: 24.19.1
@@ -36,11 +36,11 @@ importers:
   packages/account-gateway:
     dependencies:
       '@get-modular/assembly':
-        specifier: 0.8.0
-        version: 0.8.0
+        specifier: 0.9.0
+        version: 0.9.0
       '@get-modular/core':
-        specifier: 0.8.0
-        version: 0.8.0
+        specifier: 0.9.0
+        version: 0.9.0
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -95,12 +95,12 @@ packages:
   '@emnapi/wasi-threads@1.2.2':
     resolution: {integrity: sha512-c95qOXkHdydNKhscBTebqEC1CVAZpyqOfVfBzQ1qgzyl3gfeldUjIggDbIZgDKsHLgnsM+igH7TJ/eAasaVuMA==}
 
-  '@get-modular/assembly@0.8.0':
-    resolution: {integrity: sha512-UJjGxv+sXY6BzKXm+ffGAFC9gBK1CehDKQwz24LeLthUdhKT6WkZCjRPj8/Gr8XbFVx83pxdhxNtAXAdN/G5DQ==}
+  '@get-modular/assembly@0.9.0':
+    resolution: {integrity: sha512-LFjMMV6NdCcH4VqWymINdGtPYXLhsDEByyoplhkIhoxnKDgoLNDdG1LhWvMO96foEbWkF3dOrFg0UKl0OtraFg==}
     engines: {node: '>=24.18.0 <25 || >=26.10.0 <27'}
 
-  '@get-modular/core@0.8.0':
-    resolution: {integrity: sha512-c2zLxvmvSAZPtHXbURkT4LNydqVY2YGRbcoF58hc2tvNe/JzH/6cVZbpO3XEQZXJ2z4W3eBPK9vpN8U9wmXMMQ==}
+  '@get-modular/core@0.9.0':
+    resolution: {integrity: sha512-h2vQBCjA8qq9cg0NutO7+Yr5XCeV+8g7FV9x2NuCKasqwkazJVqZ5naw0PcywqUmxkCXenrygXCHIlkyFCN7pA==}
     engines: {node: '>=24.18.0 <25 || >=26.10.0 <27'}
 
   '@microsoft/api-extractor-model@7.33.10':
@@ -1062,11 +1062,11 @@ snapshots:
       tslib: 2.8.1
     optional: true
 
-  '@get-modular/assembly@0.8.0':
+  '@get-modular/assembly@0.9.0':
     dependencies:
-      '@get-modular/core': 0.8.0
+      '@get-modular/core': 0.9.0
 
-  '@get-modular/core@0.8.0': {}
+  '@get-modular/core@0.9.0': {}
 
   '@microsoft/api-extractor-model@7.33.10(@types/node@24.19.1)':
     dependencies:

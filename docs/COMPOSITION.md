@@ -7,26 +7,27 @@ client entries. Credentials are borrowed run inputs, never entry closures or pre
 Invalid slots are rejected by Core; missing module entries are rejected by Assembly
 before any Host or client constructor runs. The Host owns stream cancellation.
 
-Selected installed public packages: Core/Assembly 0.8.0, ESM Node26.11.1 by
+Selected exact packages: Core/Assembly 0.9.0, ESM Node26.11.1 by
 default with the required Node24.21.0 compatibility lane, and TypeScript7.0.2
 with skipLibCheck false. SDK build/public dependencies and registry integrity
 are pinned in the generated pnpm-lock.yaml. Artifact behavior still requires the
 exact packed SDK to pass the installed-consumer gate.
 
 The reviewed Get Modular Consumer Module Standard source revision is
-053f0577e363ffce7dfd0375d5aefe8824ab6ec5, full-document SHA-256
-10ab5f59997da8163b24fdab534d73782ef3bfe0af6365f110f99ad1b8a2de4c.
+a89136533ee2fbb3072dcb116efcf25f920ebe2e, full-document SHA-256
+2fd49347b46b6b32c57cf3c04021c66116bbfd21311ef7491e38601918920317.
 The [pending CMS profile](../architecture/consumer-module-adoption.json) and
 [full-document delta review](../architecture/evidence/cms-pin-review.json) bind
 that exact revision to retained non-authoritative bytes. This pin update reviews
 current guidance; it does not activate CMS adoption. The separately qualified
-Core/Assembly 0.8.0 refresh retains that reviewed standard pin. The offline
+Core/Assembly 0.9.0 migration retains this reviewed standard pin. The offline
 topology gate rejects pin/evidence drift, and `pnpm test:consumer-pin` checks its TypeScript and rejecting fixtures in both
 `test:static` and `test`. These checks qualify document integrity only.
 The gate owns the approved revision tuple in code; changing it requires a reviewed pin update.
 
-The 2026-12-26 delta review covers optional native Effect ownership, public
-lifecycle-kernel admission, subscription custody and profile allocation ceilings.
+The 2026-12-27 delta review covers declared resource-scope admission before
+Promise construction, scope requirements retained through groups and preparation,
+the reserved factory validator property, and the new context failure.
 None requires an execution-model change for these passive borrowed-input roots.
 The retained patch is checked alongside the full document; producer command examples
 do not change Gateway's pinned pnpm package manager.
@@ -171,8 +172,40 @@ are `.ts` and included in the existing test/typecheck commands. Both roots remai
 independently selectable same-release SDK adapter boundaries, not separately published
 plugin contracts or a qualified live-update profile.
 
-The Core/Assembly 0.8.0 pins and generated lockfile stay unchanged. Tests exercise
+That descriptor-migration checkpoint kept the Core/Assembly 0.8.0 pins and lockfile.
+The coordinated 0.9 migration below advances them together. Tests exercise
 both actual roots and HTTP clients only against disposable local TEST servers.
 Required installed NodeNext/Bundler archive qualification, source-policy, topology,
 document integrity and safe-error checks remain in force. No product cutover,
 public package publication or downstream digest replacement is included.
+
+
+## Core/Assembly 0.9 resource-scope migration
+
+The two SDK factories are passive and borrow their configuration. They use raw
+async factories without a context adapter, acquire no resource, and retain
+inferred `NoScope` entries and prepared roots. No implementation or high-level
+constructor signature change is needed. Native Effect was reconsidered: these
+roots gain no acquisition, Layer, interruption or structured concurrency benefit,
+so they keep ordinary Promise construction with no additional lifetime owner.
+
+Advance the SDK and a composing Host's exact Core/Assembly pair together.
+An old SDK 0.8 entry does not authenticate in a Host using Assembly 0.9;
+complete strict typechecking and an actual prepared graph must reject that mix.
+Do not hide separate package identities through dependency overrides.
+HTTP/contracts and convenience constructor callers retain their existing API.
+These statements concern this SDK boundary, not adoption by another product.
+
+A downstream Host's own resource-owning entries still follow the coordinated
+migration: bind the raw factory with `scoped`, pass `scope.resources`, preserve
+the concrete scope type, review the reserved `validateRunScope` property and
+handle `assembly.run.invalid-context` in exhaustive switches. Preparation checks
+invalid, foreign or closing scopes before any selected factory. It is not a
+lifetime lease or proof of physical cleanup. Gateway's safe constructors already
+map every non-success to a bounded invalid-input result without exposing causes.
+
+Registry artifacts, the generated product lock and both independently installed
+resolver profiles must be qualified together before this migration is delivered.
+Historical TEST tarball receipts do not prove public npm installation. Existing
+`check:native-revision`, full/static gates and strict test discovery remain owned
+by the repository and are not narrowed by this dependency migration.
