@@ -14,9 +14,9 @@ jobs:
     needs: selection
     if: ${{ needs.selection.outputs.native_pin == 'true' }}
     name: Native provider state and rollback qualification
-    uses: agent-teams-ai/sub2api-standalone/.github/workflows/account-gateway-native.yml@6d90ce17a13354762839fefa5335602727bc65e4
+    uses: agent-teams-ai/sub2api-standalone/.github/workflows/account-gateway-native.yml@39bcf8abfca4e98227639cc6d7f57725533d3c5f
     with:
-      source_revision: 6d90ce17a13354762839fefa5335602727bc65e4
+      source_revision: 39bcf8abfca4e98227639cc6d7f57725533d3c5f
       base_revision: 330c3887febb011d9586375d94a905af90ce009e
   native_clients:
     needs: selection

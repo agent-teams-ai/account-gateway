@@ -30,7 +30,7 @@ jobs:
     env:
       NPM_CONFIG_ENGINE_STRICT: "true"
       LOAD_SUITE: ${{ matrix.suite }}
-      NATIVE_COMMIT: 6d90ce17a13354762839fefa5335602727bc65e4
+      NATIVE_COMMIT: 39bcf8abfca4e98227639cc6d7f57725533d3c5f
       PG_IMAGE: postgres:17.10@sha256:7958605b474b3d264a969cb3a123d6aa00ad1e1fe9da8a69984dabb704d93317
       GATEWAY_LOAD_IMAGE: account-gateway-fullstack:qualified
     steps:

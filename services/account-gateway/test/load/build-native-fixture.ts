@@ -7,7 +7,7 @@ import { isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isNonemptyString } from "./model.ts";
 
-export const nativeSourceCommit = "6d90ce17a13354762839fefa5335602727bc65e4";
+export const nativeSourceCommit = "39bcf8abfca4e98227639cc6d7f57725533d3c5f";
 export const migrationAdapterSource =
   [
     "// Disposable local fixture provisioning only. Production migration authority is",
