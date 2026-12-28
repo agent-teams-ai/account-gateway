@@ -13,7 +13,7 @@
   },
   "retainedEvidence": "architecture/evidence/common-assembly.md",
   "reviewEvidence": "architecture/evidence/cms-pin-review.json",
-  "qualification": "Reviewed exact a891 guidance and retained full-document integrity; Core/Assembly 0.9 passive roots retain precise NoScope construction, independent binding decisions, role/revision/await rejection, credential isolation and safe failures. Exact public registry installed-profile qualification is pending. Broad CMS layout/conformance activation remains pending.",
+  "qualification": "Reviewed exact a891 guidance and retained full-document integrity; Core/Assembly 0.9 passive roots retain precise NoScope construction, independent binding decisions, role/revision/await rejection, credential isolation and safe failures. Exact public registry and installed NodeNext/Bundler profiles qualified on Node 26.11.1 and 24.21.0. Broad CMS layout/conformance activation remains pending.",
   "outstanding": [
     "Accept a complete local CMS adoption decision with exact legacy and exception inventories; docs/COMPOSITION.md accepts only the bounded descriptor/input/profileId migration.",
     "Map the current facade/get-modular layout to current CMS layout and source rules without weakening the existing FMS v1 scope.",
@@ -26,5 +26,6 @@
     "pnpm test",
     "pnpm check:topology"
   ],
-  "reviewTrigger": "Before adding or replacing a composition boundary or upgrading Get Modular."
+  "reviewTrigger": "Before adding or replacing a composition boundary or upgrading Get Modular.",
+  "registryQualificationEvidence": "architecture/evidence/core-assembly-090-registry-qualification.json"
 }

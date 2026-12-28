@@ -1,0 +1,72 @@
+{
+  "recordedOn": "2026-12-28",
+  "status": "qualified",
+  "scope": "Published Core/Assembly 0.9.0 and the two passive SDK clients through independently installed NodeNext and Bundler profiles.",
+  "qualifiedSource": {
+    "commit": "230085aa98596fd9942b0f30141b4d765dc5c270",
+    "base": "5339dbb06f2535c731af638e7153fd9dd5ee17a0",
+    "tree": "a0a8451fdb35cc6f5d1fdf666751f93825d2824f"
+  },
+  "lockfile": {
+    "path": "pnpm-lock.yaml",
+    "sha256": "66d1bf0937a17d715d5ac9e4f6b6fc03d01e758cc05f8397b194b59b99bcdcdb"
+  },
+  "workspacePolicy": {
+    "path": "pnpm-workspace.yaml",
+    "sha256": "066e14c5d37d7ab565299afaddaef79e3d1b2f179ed6c322ac7a2348a0face09",
+    "minimumReleaseAgeMinutes": 1440,
+    "earliestOrdinaryInstall": "2026-12-28T07:24:47.058Z"
+  },
+  "pnpmVersion": "11.28.2",
+  "publishedDependencies": [
+    {
+      "name": "@get-modular/core",
+      "version": "0.9.0",
+      "published": "2026-12-27T07:23:18.529Z",
+      "integrity": "sha512-h2vQBCjA8qq9cg0NutO7+Yr5XCeV+8g7FV9x2NuCKasqwkazJVqZ5naw0PcywqUmxkCXenrygXCHIlkyFCN7pA==",
+      "tarball": "https://registry.npmjs.org/@get-modular/core/-/core-0.9.0.tgz"
+    },
+    {
+      "name": "@get-modular/assembly",
+      "version": "0.9.0",
+      "published": "2026-12-27T07:24:47.058Z",
+      "integrity": "sha512-LFjMMV6NdCcH4VqWymINdGtPYXLhsDEByyoplhkIhoxnKDgoLNDdG1LhWvMO96foEbWkF3dOrFg0UKl0OtraFg==",
+      "tarball": "https://registry.npmjs.org/@get-modular/assembly/-/assembly-0.9.0.tgz"
+    }
+  ],
+  "sdkArchive": {
+    "name": "agent-teams-account-gateway-0.1.0.tgz",
+    "sha256": "1d95ecdb09268f98e92662585a6a206e6d877bc54aff2a828042b576b8c720cf"
+  },
+  "verifiedCommands": [
+    "pnpm --config.engine-strict=true --config.strict-peer-dependencies=true install --frozen-lockfile",
+    "pnpm run test",
+    "pnpm run check:topology",
+    "pnpm run qualify:consumers \"$SDK_ARCHIVE\" \"$CONSUMER_DIR\""
+  ],
+  "runtimeProfiles": [
+    {
+      "node": "26.11.1",
+      "repositoryTestsPassed": 166,
+      "lockfilePolicyEntries": 178,
+      "installedConsumerProfiles": [
+        "NodeNext",
+        "Bundler"
+      ]
+    },
+    {
+      "node": "24.21.0",
+      "repositoryTestsPassed": 166,
+      "lockfilePolicyEntries": 178,
+      "installedConsumerProfiles": [
+        "NodeNext",
+        "Bundler"
+      ]
+    }
+  ],
+  "cmsAdoptionStatus": "pending",
+  "qualificationArguments": {
+    "SDK_ARCHIVE": "Absolute path to the SDK archive whose SHA-256 is recorded above.",
+    "CONSUMER_DIR": "Absolute path outside the source checkout for a fresh disposable qualification directory. The path must be absent before invocation."
+  }
+}

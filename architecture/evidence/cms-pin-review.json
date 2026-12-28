@@ -1,7 +1,7 @@
 {
   "reviewedOn": "2026-12-27",
   "owner": "gateway-maintainers",
-  "classification": "Reviewed bounded Core/Assembly 0.9 migration; registry qualification pending until the exact public release receipt.",
+  "classification": "Reviewed bounded Core/Assembly 0.9 migration with completed public registry qualification.",
   "from": {
     "commit": "053f0577e363ffce7dfd0375d5aefe8824ab6ec5",
     "sha256": "10ab5f59997da8163b24fdab534d73782ef3bfe0af6365f110f99ad1b8a2de4c",
@@ -24,12 +24,13 @@
     "Gateway constructManagementClient/constructExecutionClient still map every non-success to safe invalid_input/not_dispatched. No exhaustive new failure branch is required; the public prepared-root types now explicitly carry NoScope.",
     "Effect execution remains separate and unchanged. Static passive SDK construction gains no typed acquisition, interruption or Layer benefits; keep lightweight Promise and no extra lifetime owner."
   ],
-  "result": "The exact a891 guidance and bounded source migration are reviewed. Public registry artifact and installed-consumer evidence is pending; broader CMS layout/conformance activation remains pending with its existing outstanding work.",
+  "result": "The exact a891 guidance and bounded source migration are reviewed. The public registry artifacts and installed-consumer profiles are qualified in the retained receipt. Broader CMS layout and conformance activation remain pending.",
   "previousReview": {
     "repositoryCommit": "c91db2aac7872169f32d8e29632e5764770f9650",
     "path": "architecture/evidence/cms-pin-review.json",
     "sha256": "717074f0d09a4b1d603a17ee28f99d22d3bc04e09a0388b65cc53a2fca3ade01",
     "retainedDocumentPath": "architecture/evidence/common-assembly.md",
     "retainedDocumentSha256": "10ab5f59997da8163b24fdab534d73782ef3bfe0af6365f110f99ad1b8a2de4c"
-  }
+  },
+  "registryQualificationEvidence": "architecture/evidence/core-assembly-090-registry-qualification.json"
 }
