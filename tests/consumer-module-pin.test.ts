@@ -21,9 +21,9 @@ void test("consumer pin rejects unreviewed identities, retained-byte drift and a
       spawnSync(process.execPath, ["scripts/check-topology.mjs", root], { encoding: "utf8" });
     assert.equal(check().status, 0);
     for (const [before, after, code] of [
-      ["053f0577e363ffce7dfd0375d5aefe8824ab6ec5", "0".repeat(40), "review-mismatch"],
+      ["a89136533ee2fbb3072dcb116efcf25f920ebe2e", "0".repeat(40), "review-mismatch"],
       [
-        "10ab5f59997da8163b24fdab534d73782ef3bfe0af6365f110f99ad1b8a2de4c",
+        "2fd49347b46b6b32c57cf3c04021c66116bbfd21311ef7491e38601918920317",
         "0".repeat(64),
         "review-mismatch",
       ],

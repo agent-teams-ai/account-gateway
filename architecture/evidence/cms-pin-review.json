@@ -1,35 +1,36 @@
 {
-  "reviewedOn": "2026-12-26",
+  "reviewedOn": "2026-12-27",
   "owner": "gateway-maintainers",
+  "classification": "Reviewed bounded Core/Assembly 0.9 migration with completed public registry qualification.",
   "from": {
-    "commit": "8305ea6409757da8e60dca074dce163d95c85e88",
-    "sha256": "3c5814ebf1ab1bd17688e49955aa0baa2ee91dd3a369adcea4d38aaccd53ba86",
-    "gitBlob": "df4eff7235ac781ec574903c6b2aec13bcd7bfaa"
+    "commit": "053f0577e363ffce7dfd0375d5aefe8824ab6ec5",
+    "sha256": "10ab5f59997da8163b24fdab534d73782ef3bfe0af6365f110f99ad1b8a2de4c",
+    "gitBlob": "8a0c128400f90a65dd7385b9e6153042414bb418"
   },
   "standard": {
     "repository": "agent-teams-ai/get-modular",
     "path": "docs/architecture/common-assembly.md",
     "anchor": "consumer-module-standard",
-    "commit": "053f0577e363ffce7dfd0375d5aefe8824ab6ec5",
-    "sha256": "10ab5f59997da8163b24fdab534d73782ef3bfe0af6365f110f99ad1b8a2de4c",
-    "gitBlob": "8a0c128400f90a65dd7385b9e6153042414bb418"
+    "commit": "a89136533ee2fbb3072dcb116efcf25f920ebe2e",
+    "sha256": "2fd49347b46b6b32c57cf3c04021c66116bbfd21311ef7491e38601918920317",
+    "gitBlob": "d5b7f1c9f9a3f5be25469ed112d7d6c75cf4e787"
   },
-  "retrieval": "Compared retained 8305ea complete bytes with exact upstream 053f057 source supplied by the workspace qualification owner; complete SHA-256 and Git blob verified locally, and the exact-commit GitHub contents API independently returned the same Git blob.",
+  "retrieval": "Exact a891 commit and complete document retrieved using GitHub commit/contents API. Complete SHA-256 and Git blob independently recomputed; these bytes are identical to the previously reviewed be88 document. No moving source is followed.",
   "fullDocumentDiffPath": "architecture/evidence/cms-pin-delta.patch",
-  "fullDocumentDiffSha256": "f8e6987231817c95477ee0a270479f36c3955a39cfbe5d476f0f2c1e668f9e6c",
+  "fullDocumentDiffSha256": "e43e3ed98d0dcd112a4587bbe240f71a68d84ec1a0b4a71ad8438dc95b86900a",
   "reviewedDelta": [
-    "Native Effect construction is now explicitly distinct from ordinary Promise journals/resources; native Scope owns finalization. The SDK roots stay Promise because HTTP client creation is passive, borrows config and owns no resource or async work.",
-    "Lifecycle kernel public release admission is distinct from G1/product adoption. The SDK roots remain static and do not need generation lifecycle ownership.",
-    "Subscription custody distinguishes already-held disposers from acquisition that calls user code. The SDK composition acquires no subscriptions.",
-    "Profile-completion diagnostics and selected-entry/input allocation budgets are explicit; these two-entry roots are within those envelopes, and no local resolver is added.",
-    "Native entry-family helpers and corrected test-source navigation describe producer APIs; the installed Core/Assembly 0.8.0 pair already supports the descriptors, inputs and completed roots used here. No package upgrade or execution-model change is included."
+    "ADR-0047: Promise resource-owning entries retain scope requirement through preparation/groups/wrappers; invalid, foreign or closing run scope fails with assembly.run.invalid-context before every factory. Initial cancellation and borrowed inputs retain admission priority.",
+    "The factory validateRunScope property is now reserved; wrapped owning factories must bind raw factory + scoped adapter, and test wrappers use wrapEntry. Gateway passes raw passive async factories without an adapter or resource ownership, so no source migration or resource scope is introduced.",
+    "Gateway constructManagementClient/constructExecutionClient still map every non-success to safe invalid_input/not_dispatched. No exhaustive new failure branch is required; the public prepared-root types now explicitly carry NoScope.",
+    "Effect execution remains separate and unchanged. Static passive SDK construction gains no typed acquisition, interruption or Layer benefits; keep lightweight Promise and no extra lifetime owner."
   ],
-  "result": "Current guidance reviewed and bounded root authoring migrated; broader CMS activation remains pending with exact outstanding work.",
+  "result": "The exact a891 guidance and bounded source migration are reviewed. The public registry artifacts and installed-consumer profiles are qualified in the retained receipt. Broader CMS layout and conformance activation remain pending.",
   "previousReview": {
-    "repositoryCommit": "efdcd87ade6f22406b5a965816c44b9857a2f77e",
+    "repositoryCommit": "c91db2aac7872169f32d8e29632e5764770f9650",
     "path": "architecture/evidence/cms-pin-review.json",
-    "sha256": "79d6b6453d3178d2c64d88526096e54207882299ddc097c5d8cce681b22fd2f6",
+    "sha256": "717074f0d09a4b1d603a17ee28f99d22d3bc04e09a0388b65cc53a2fca3ade01",
     "retainedDocumentPath": "architecture/evidence/common-assembly.md",
-    "retainedDocumentSha256": "3c5814ebf1ab1bd17688e49955aa0baa2ee91dd3a369adcea4d38aaccd53ba86"
-  }
+    "retainedDocumentSha256": "10ab5f59997da8163b24fdab534d73782ef3bfe0af6365f110f99ad1b8a2de4c"
+  },
+  "registryQualificationEvidence": "architecture/evidence/core-assembly-090-registry-qualification.json"
 }

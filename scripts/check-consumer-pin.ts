@@ -6,9 +6,9 @@ const fail = (code: string): never => {
   throw new Error(`cms.pin.${code}`);
 };
 const approved = {
-  commit: "053f0577e363ffce7dfd0375d5aefe8824ab6ec5",
-  sha256: "10ab5f59997da8163b24fdab534d73782ef3bfe0af6365f110f99ad1b8a2de4c",
-  gitBlob: "8a0c128400f90a65dd7385b9e6153042414bb418",
+  commit: "a89136533ee2fbb3072dcb116efcf25f920ebe2e",
+  sha256: "2fd49347b46b6b32c57cf3c04021c66116bbfd21311ef7491e38601918920317",
+  gitBlob: "d5b7f1c9f9a3f5be25469ed112d7d6c75cf4e787",
 };
 function record(value: unknown): Record<string, unknown> {
   if (value === null || typeof value !== "object" || Array.isArray(value)) {

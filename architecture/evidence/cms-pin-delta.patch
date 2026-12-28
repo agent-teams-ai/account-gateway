@@ -1,107 +1,37 @@
---- common-assembly.md@8305ea6409757da8e60dca074dce163d95c85e88
-+++ common-assembly.md@053f0577e363ffce7dfd0375d5aefe8824ab6ec5
-@@ -19,0 +20 @@
-+  - ADR-0043
-@@ -63,2 +64,4 @@
--permissions, readiness, lifecycle decisions and cleanup authority; modules
--register their own cleanup through the optional resources package. The local accepted adoption
-+permissions, readiness, lifecycle decisions and cleanup authority. Promise modules
-+can register cleanup through the optional resources package; an explicitly native
-+Effect scope uses its own acquisition/finalization under
-+[native ownership](#optional-native-effect-construction). The local accepted adoption
-@@ -114,5 +117,7 @@
--Construction may be async without making domain APIs async. Preserve Host-owned
--cleanup, the created journal and untransferred returned-product handoff. Do not
--introduce a generic lifecycle manager for passive construction. Module-registered
--cleanup uses the optional resources package; see
--[Module resource scopes](#module-resource-scopes).
-+Construction may be async without making domain APIs async. Ordinary Promise
-+execution preserves Host-owned cleanup, the created journal and untransferred
-+returned-product handoff. Its module-registered cleanup uses the optional
-+resources package; see [Module resource scopes](#module-resource-scopes).
-+Explicit native Effect construction instead keeps its native Scope/error
-+contract; see [native construction](#optional-native-effect-construction).
-+Do not introduce a generic lifecycle manager for passive construction.
-@@ -123 +128,2 @@
--admits `@get-modular/lifecycle-kernel` only as a candidate shared policy package.
-+defines the optional shared policy kernel. [ADR-0045](../decisions/0045-admit-public-lifecycle-kernel-releases.md)
-+admits its qualified public release while keeping G1 and product adoption separate.
-@@ -143,2 +149,2 @@
--races but cannot establish production adoption or G1 public qualification.
--Until those gates and a product's local adoption decision pass, classify the
-+races but cannot establish production adoption or G1 qualification.
-+Until G1 qualification and the product's local adoption decision pass, classify the
-@@ -198,2 +204,6 @@
--   scope that it closes when the work ends. A provider API that still returns a disposer is wrapped as
--   `{ [Symbol.dispose]: unsubscribe }` and registered with `resources.use`.
-+   scope that it closes when the work ends. An already-held provider disposer can be wrapped as
-+   `{ [Symbol.dispose]: unsubscribe }` and transferred with `resources.use`; refusal leaves it with the caller.
-+   Acquire a subscription inside `resources.setup` when `subscribe` can call user code before returning.
-+   Check its signal before acquisition and before each synchronous listener effect; cleanup owns unsubscribe.
-+   The provider must roll back acquisition that throws before returning its disposer. The
-+   [external subscription recipe](../guides/module-authoring.md#9-resources) applies these existing custody rules.
-@@ -1095 +1105 @@
--the [example compile test](../../tests/assembly/consumer-standard-examples.test.mjs)
-+the [example compile test](../../tests/assembly/consumer-standard-examples.test.ts)
-@@ -1127 +1137 @@
--`{ declaration }`. A private WeakSet authenticates each kind; copying descriptors,
-+`{ declaration }`. Private identity tables authenticate each kind; copying descriptors,
-@@ -1154 +1164,2 @@
--every such slot with its candidates and the `groupPath` of its consumer. An
-+every such slot with its candidates and the `groupPath` of its consumer within
-+the diagnostic allocation ceiling below. An
-@@ -1211,0 +1223,14 @@
-+Profile completion also bounds the aggregate number of provider references in
-+distinct candidate snapshots to 262144, including self-excluding snapshots.
-+Repeated slot references to one snapshot do not consume this budget again.
-+Exceeding this diagnostic allocation ceiling returns `assembly.prepare.limit`
-+before Core or factories, without a partial unresolved-binding list. Explicit
-+rows remain governed by the existing carrier limits and do not materialize
-+self-excluding diagnostic lists for those slots.
-+
-+The selected-entry ceiling includes module entries and borrowed input entries
-+together. Check it before collecting their metadata or completing a profile.
-+The module-tree budget separately counts module entries and group nodes; inputs
-+do not consume that tree budget. A group may therefore organize a valid mixed
-+inventory at the selected-entry limit without making its inputs extra group nodes.
-+
-@@ -1230,0 +1256,39 @@
-+
-+## Optional native Effect construction
-+
-+[ADR-0043](../decisions/0043-plan-optional-native-effect-composition.md) admits an
-+optional `@get-modular/effect` package over the same neutral preparation owner.
-+Core and ordinary Assembly remain usable without Effect. The package README owns
-+its exact qualified peer and source-candidate availability; adopting it is explicit.
-+
-+Assembly's additive `createEntryFamily<F>()` authenticates and captures a callable
-+factory family, groups, completed profiles and verified `Wiring<F>`. The bridge
-+returns inert steps, exact injections, roots and input declarations. It exposes
-+no compiler replacement, runtime or executor. Inputs have no factory. The neutral
-+`snapshotFactoryProduct`, `captureWiringInputs` and `injectionDependencies` helpers
-+keep record/descriptor and cardinality policy shared. Ordinary Promise entries
-+and Conformance wrappers still reject other carriers.
-+
-+Native `effectFor<C>().prepare()` consumes native entries and returns the same
-+preparation failures or a prepared `.layer(Roots, { inputs })` constructor. The
-+native Layer retains construction E/R from the selected typed inventory and owns
-+its construction Scope. Returned operations retain their own errors and request
-+requirements. Invalid borrowed input records fail through `InvalidInputs` before
-+factory acquisition. Native failures/defects/interruption do not become Promise
-+created journals, cleanup debt or a promise of retryable release.
-+
-+GM slots remain the inter-module selection authority; private native services and
-+operation context are allowed. Use typed inventories before preparation for
-+live/fake replacement. Each `.layer()` call captures fresh mapper identities and
-+inputs; reuse its returned Layer deliberately to share within a native build.
-+Independent factories may acquire in parallel; root listing order is not startup
-+sequencing. A borrowed capability keeps its external owner and no disposer is
-+registered for it.
-+
-+The application Host owns the work using its roots, including lazy streams and
-+asynchronous finalizers. It must retain the owning resource scope until that work
-+settles. Shared application/local session lifetimes and setup before workers are
-+documented recipes, not a new runtime, automatic cache or lifetime-tag language.
-+Follow the single [Effect integration practices](../../packages/effect/docs/practices.md)
-+guide. The installed archive qualification exercises a real-resource test Host;
-+product-specific adoption and shutdown guarantees require a named actual consumer.
+--- 053f057/common-assembly.md
++++ a891365/common-assembly.md
+@@ -20,0 +21 @@
++  - ADR-0047
+@@ -319 +320,6 @@
+-  Host.
++  Host. Under [ADR-0047](../decisions/0047-validate-declared-resource-scope-before-promise-construction.md),
++  selected resource-owning entries make the run scope required in its type.
++  After initial cancellation and borrowed-input admission, Assembly validates
++  that scope before invoking any selected factory. An invalid, foreign or
++  closing scope returns `assembly.run.invalid-context` with no created product.
++  Validation is not a lease: each acquisition still authenticates the scope.
+@@ -1141,0 +1148,8 @@
++The Promise entry retains the adapter's own synchronous `validateRunScope`
++validator captured before adaptation. The raw factory property of that name is
++reserved; do not pass a factory already wrapped by `scoped(name, factory)` to
++`implement`. Bind the raw factory and adapter separately. If a Host wraps an
++authentic entry for a smoke test, use `wrapEntry` to preserve the captured
++validator. Do not infer absence of a scope requirement from a widened entry.
++The requirement survives groups and the prepared assembly; explicitly pure
++entries alone permit scope omission. Native Effect retains its separate contract.
+@@ -1299,2 +1313,6 @@
+-dependencyOrder. Every input is checked before the first factory. Exactly one
+-invocation per selected non-input implementation per attempt; an input value is
++dependencyOrder. Initial cancellation, all borrowed inputs and all selected
++Promise scope requirements are checked before the first factory. Resources owns
++facet identity and closing-state validation; the validator returns the same
++facet, not a transformed context. This does not reserve lifetime or guarantee
++later acquisition. Exactly one invocation per selected non-input implementation
++per attempt; an input value is
+@@ -1331,2 +1349,4 @@
+-(`assembly.run.invalid-inputs`) before any factory call. Inputs never appear in
+-created. Each created entry carries module ID, implementation ID, instance and a
++(`assembly.run.invalid-inputs`) before any factory call. Phase `context` reports
++`assembly.run.invalid-context` with the original cause and implementation ID
++when a selected scope requirement fails. Its created journal is empty; no
++factory has run and no product is returned. Inputs never appear in created. Each created entry carries module ID, implementation ID, instance and a

@@ -18,6 +18,7 @@ related:
   - ADR-0037
   - ADR-0041
   - ADR-0043
+  - ADR-0047
   - ARCH-CURRENT-CONTRACT
   - ARCH-MVP-IMPLEMENTATION-ROADMAP
 ---
@@ -316,7 +317,12 @@ Host rules:
   type, so review enforces the rule. Pass one scope per run: `run({ signal, scope: attempt.resources })`,
   never the `Scope` itself. Never capture a scope when creating entries. Close the attempt only
   after `run()` settles. Load exactly one copy of `@get-modular/resources` per
-  Host.
+  Host. Under [ADR-0047](../decisions/0047-validate-declared-resource-scope-before-promise-construction.md),
+  selected resource-owning entries make the run scope required in its type.
+  After initial cancellation and borrowed-input admission, Assembly validates
+  that scope before invoking any selected factory. An invalid, foreign or
+  closing scope returns `assembly.run.invalid-context` with no created product.
+  Validation is not a lease: each acquisition still authenticates the scope.
 - Pass construction cancellation to `run({ signal })`. `scoped()` stops a
   module's setups when it aborts, until the factory settles.
 - Keep singletons shared across attempts in the Host scope.
@@ -1139,6 +1145,14 @@ symbols, prototype or fields cannot forge one. This is identity checking, not co
 authorization. The optional `adapter` turns a factory written for another context
 into one for `FactoryContext`: Assembly calls `adapter(implementationId, factory)`
 once, and `scoped` from `@get-modular/resources` is the only admitted adapter.
+The Promise entry retains the adapter's own synchronous `validateRunScope`
+validator captured before adaptation. The raw factory property of that name is
+reserved; do not pass a factory already wrapped by `scoped(name, factory)` to
+`implement`. Bind the raw factory and adapter separately. If a Host wraps an
+authentic entry for a smoke test, use `wrapEntry` to preserve the captured
+validator. Do not infer absence of a scope requirement from a widened entry.
+The requirement survives groups and the prepared assembly; explicitly pure
+entries alone permit scope omission. Native Effect retains its separate contract.
 `group(name, members)` creates a frozen static list of entries and groups, and
 `entriesOf(modules)` returns the entries of a module list depth first
 ([ADR-0036](../decisions/0036-compose-roots-from-module-entries-and-static-groups.md)).
@@ -1296,8 +1310,12 @@ product-specific adoption and shutdown guarantees require a named actual consume
 ## Execution and Promise carrier
 
 `prepared.run({ signal, scope, inputs })` is async and sequential in
-dependencyOrder. Every input is checked before the first factory. Exactly one
-invocation per selected non-input implementation per attempt; an input value is
+dependencyOrder. Initial cancellation, all borrowed inputs and all selected
+Promise scope requirements are checked before the first factory. Resources owns
+facet identity and closing-state validation; the validator returns the same
+facet, not a transformed context. This does not reserve lifetime or guarantee
+later acquisition. Exactly one invocation per selected non-input implementation
+per attempt; an input value is
 borrowed for the attempt. Many injection preserves
 providerImplementationIds order. Diamond consumers share capability references
 within an attempt; repeats, concurrent and finite nested runs have separate maps,
@@ -1328,8 +1346,10 @@ Outcomes are closed unions: succeeded with typed roots and created; failed with
 phase, stable code, implementation ID when applicable, original cause and created;
 cancelled with reason and created. A failed outcome separately records observed
 cancellation. Phase `inputs` reports invalid run inputs
-(`assembly.run.invalid-inputs`) before any factory call. Inputs never appear in
-created. Each created entry carries module ID, implementation ID, instance and a
+(`assembly.run.invalid-inputs`) before any factory call. Phase `context` reports
+`assembly.run.invalid-context` with the original cause and implementation ID
+when a selected scope requirement fails. Its created journal is empty; no
+factory has run and no product is returned. Inputs never appear in created. Each created entry carries module ID, implementation ID, instance and a
 snapshot of its capabilities, in creation order.
 
 Immediately after fulfillment, retain the raw current product until its journal
